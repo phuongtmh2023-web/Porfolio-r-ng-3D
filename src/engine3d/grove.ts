@@ -73,7 +73,9 @@ export class Moss {
     const hue=pale*(.66+.48*this.rand())
     const vertex=(v:T.Vector3,l:number)=>{
       this.P.push(v.x,v.y,v.z)
-      this.C.push(.15*hue*l,.165*hue*l,.024*hue*l)
+      // Thin tips catch more yellow light than the shaded bases.
+        const sun=.82+.32*l,variation=.92+.08*cos(a*3)
+        this.C.push(.154*hue*l*sun*variation,.193*hue*l*sun,.026*hue*l*variation)
     }
     vertex(foot.clone().sub(side),.075);vertex(foot.clone().add(side),.11)
     vertex(mid.clone().addScaledVector(side,-.78),.46);vertex(mid.clone().addScaledVector(side,.78),.71)

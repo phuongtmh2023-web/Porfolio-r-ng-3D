@@ -1,7 +1,7 @@
 {
   "name": "the-lost-treasures-portfolio",
   "private": true,
-  "version": "24.4.0",
+  "version": "24.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

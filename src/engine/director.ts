@@ -622,7 +622,9 @@ export class Director {
     const lift=smooth((this.bk.fly-.55)/.45)*(1.35+.31*c.dist)
     if(lift>0){st.camera.translateY(lift);st.camera.updateMatrixWorld(true)}
     // chest
-    ch.root.position.x = this.bx; ch.root.rotation.z = this.br;
+    // Do not invalidate an identical shadow atlas for the sub-micron tail of the spring.
+    ch.root.position.x = Math.abs(this.bx)<1e-7?0:this.bx
+    ch.root.rotation.z = Math.abs(this.br)<1e-7?0:this.br
     ch.setLid(this.lid.a); ch.setLock(this.lockP);
     ch.setHandles(this.hand[0].th, this.hand[1].th);
     ch.innerLight.intensity = this.light * [.051,.052,.045,.035,.049][this.world] * this.fade; if(ch.innerLight.intensity<=.02)ch.innerLight.intensity=0;

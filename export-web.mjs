@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('./dist/client/',import.meta.url))
 const read=(p,fmt='utf8')=>readFileSync(resolve(root,p),fmt)
-const dest=resolve(process.argv[2]||'dist/Tran-Minh-Phuong-V24.4.html')
+const dest=resolve(process.argv[2]||'dist/Tran-Minh-Phuong-V24.5.html')
 const media={},books=[]
 const catalogue=JSON.parse(readFileSync(new URL('./src/portfolio/albums.json',import.meta.url),'utf8'))
 const assets={}

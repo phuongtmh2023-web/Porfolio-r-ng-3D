@@ -40,45 +40,108 @@ function mask(i:number){
   if(seaMask[i])return seaMask[i]
   const edge:Point[][]=[
     [[216,404],[481,401],[498,437],[621,438],[636,406],[828,406],[835,441],[953,441],[961,408],[968,408],[992,452],[1220,467],[1241,442],[1280,438],[1280,475],[1240,483],[356,445],[355,422],[312,424],[312,442],[225,434]],
-    [[590,486],[806,485],[816,488],[814,527],[783,576],[610,559],[590,516]],
+    [[593,480],[818,480],[814,525],[804,552],[785,574],[628,562],[606,547],[596,519]],
     [[274,448],[364,449],[392,465],[515,467],[518,462],[554,462],[571,470],[616,471],[650,465],[797,471],[810,479],[946,482],[1070,481],[1110,488],[1280,496],[1280,513],[271,458]],
-    [[0,416],[180,413],[195,418],[320,418],[334,421],[333,429],[377,431],[375,418],[550,423],[615,429],[689,439],[826,443],[1045,452],[1170,471],[1280,478],[1280,530],[845,481],[824,488],[756,499],[695,501],[628,485],[537,450],[348,427],[0,462]],
+    [], // Two separate bands meet the Forge post.
     [[307,401],[657,400],[752,414],[928,422],[1117,432],[1280,444],[1280,553],[1177,538],[1139,524],[1097,529],[746,481],[589,460],[578,441],[550,441],[534,481],[496,549],[398,519],[371,491],[344,486]]
   ]
   const path=new Path2D()
   function gap(...pts:Point[]){path.addPath(area(pts))}
-  gap(...edge[i])
-  if(i===1)gap([861,493],[1018,501],[1280,507],[1280,522])
+  if(i===3){
+    gap([0,416],[180,413],[195,418],[330,420],[330,428],[0,459])
+    gap([378,418],[550,423],[615,429],[689,439],[826,443],[1045,452],[1170,471],[1280,478],[1280,530],[845,480],[824,488],[756,500],[695,499],[628,485],[537,448],[378,428])
+  }else gap(...edge[i])
+  if(i===1){
+    gap([860,485],[987,491],[1116,503],[1000,497])
+    gap([1169,504],[1280,507],[1280,522])
+    gap([0,489],[70,487],[48,535],[0,539])
+    gap([132,486],[210,484],[208,523],[132,529])
+    gap([239,483],[299,481],[298,509],[285,516],[239,520])
+    gap([339,480],[405,478],[405,507],[339,512])
+    gap([445,479],[498,481],[497,508],[445,506])
+    gap([520,482],[550,484],[546,506],[520,507])
+    gap([864,508],[964,517],[964,540],[865,529])
+    gap([1003,521],[1117,531],[1116,553],[1003,542])
+    gap([1169,535],[1280,546],[1280,571],[1170,558])
+    gap([868,550],[963,560],[963,587],[886,577])
+    gap([1003,565],[1114,576],[1109,607],[1003,593])
+    gap([1172,584],[1280,598],[1280,630],[1176,617])
+  }
   const openings:number[][][]=[
-    [[278,311],[362,372],[393,417],[443,501],[530,588],[615,677],[706,773],[801,862],[899,964],[998,1032]],
-    [[0,59],[130,206],[241,286],[350,403],[448,491],[522,551],[862,960],[1001,1116],[1175,1280]],
-    [[327,343],[377,401],[434,466],[503,539],[579,603],[650,687],[749,799],[849,906],[952,1031],[1077,1160],[1214,1280]],
-    [[0,65],[131,204],[254,274],[292,327],[383,403],[425,438],[468,500],[548,590],[622,825],[922,1022],[1091,1182],[1258,1280]],
+    [[300,310],[364,369],[391,414],[447,497],[532,583],[617,672],[707,768],[804,862],[899,963],[1001,1031]],
+    [], // Emerald has two nonparallel rails. Its apertures are traced below.
+    [[330,342],[378,401],[436,465],[504,536],[578,606],[650,687],[748,798],[851,905],[956,1029],[1079,1163],[1217,1280]],
+    [[0,65],[131,204],[254,274],[292,327],[383,403],[425,438],[468,500],[548,586],[622,825],[922,1022],[1091,1182],[1258,1280]],
     [[593,636],[676,736],[802,903],[965,1090],[1220,1280]]
   ]
   for(const [a,b] of openings[i]){
     const slot=(top:number,m:number,bottom:number,k:number)=>gap([a,top+m*a],[b,top+m*b],[b,bottom+k*b],[a,bottom+k*a])
-    if(i===0)slot(446,.048,492,.068)
-    if(i===1){
-      if(a<600)slot(485,-.012,539,-.072)
-      else{slot(433,.087,461,.079);slot(476,.086,460,.123)}
-    }
-    if(i===2)slot(464,.062,496,.107)
+    if(i===0)slot(449,.049,497,.065)
+    if(i===2)slot(465,.059,499,.108)
     if(i===3){
-      if(a<350)slot(495,-.12,555,-.157)
-      else if(a<550)slot(401,.144,409,.184)
-      else if(a<825)slot(506,0,392,.22)
-      else slot(390,.151,365,.227)
+      if(a<350)slot(497,-.119,547,-.152)
+      else if(a<540)slot(403,.148,407,.18)
+      else if(a<620)gap([548,473],[585,489],[587,515],[549,505])
+      else if(a<825)gap([622,502],[680,516],[735,520],[825,505],[825,549],[627,523])
+      else slot(398,.148,362,.226)
     }
     if(i===4){
-      slot(398,.16,370,.25)
-      if(a<1090)slot(385,.264,360,.31)
+      slot(393,.168,372,.247)
+      if(a<1090)slot(400,.25,375,.30)
     }
   }
   seaMask[i]=path
   return path
 }
 
+// Build a water-only texture once per plate. Extend valid ocean pixels into
+// the occluded margin by reflection. A travelling wave can
+// now sample behind a post without ever sampling its timber or rigging.
+const oceanCache=new WeakMap<HTMLImageElement,HTMLCanvasElement>()
+function ocean(plate:HTMLImageElement,i:number){
+  const prior=oceanCache.get(plate)
+  if(prior)return prior
+  const layer=document.createElement('canvas')
+  layer.width=1280;layer.height=720
+  const ctx=layer.getContext('2d',{willReadFrequently:true})!
+  ctx.fillStyle='#fff';ctx.fill(mask(i))
+  const start=380,w=1280,h=720-start
+  const alpha=ctx.getImageData(0,start,w,h).data
+  ctx.drawImage(plate,0,0)
+  const frame=ctx.getImageData(0,start,w,h),pixels=new Uint32Array(frame.data.buffer)
+  const valid=new Uint8Array(w*h)
+  for(let j=w+1;j<w*(h-1);j++){
+    const n=j*4+3
+    if(alpha[n]===255&&alpha[n-8]&&alpha[n+8]&&alpha[n-8*w]&&alpha[n+8*w])valid[j]=1
+  }
+  // Mirror the wave texture at every aperture. Vertical extension first
+  // keeps the flow continuous beneath even a nearly horizontal crossbar.
+  function extend(origin:number,length:number,stride:number,radius:number){
+    let last=-1
+    for(let k=0;k<=length;k++){
+      if(k!==length&&!valid[origin+k*stride])continue
+      if(k>last+1){
+        for(let t=1;t<=Math.min(radius,k-last-1);t++){
+          const low=last+t,high=k-t
+          if(last>=0&&(k===length||low<=high)){
+            const j=origin+(last-t+1)*stride
+            pixels[origin+low*stride]=pixels[valid[j]?j:origin+last*stride]
+          }
+          if(k<length){
+            if(last>=0&&high<=low)continue
+            const j=origin+(k+t-1)*stride
+            pixels[origin+high*stride]=pixels[valid[j]?j:origin+k*stride]
+          }
+        }
+      }
+      last=k
+    }
+  }
+  for(let x=0;x<w;x++)extend(x,h,w,34)
+  for(let y=0;y<h;y++)extend(y*w,w,1,11)
+  ctx.putImageData(frame,0,start);oceanCache.set(plate,layer)
+  return layer
+}
 function visibleWater(i:number,horizon:number,x0:number){
   if(waterSeeds[i])return waterSeeds[i]
   const check=document.createElement('canvas').getContext('2d')!
@@ -213,9 +276,17 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
   const roll=.0055*waves.bank+.0014*cos(t*2.07)
   g.save()
   g.clip(mask(i))
+  // Clip in deck coordinates and move water beneath the stationary cutout. A smaller differential than the horizon
+  // keeps the hidden sampling margin inside narrow gaps.
+  g.translate(640-2.6*waves.surge,360-5.7*waves.rise)
+  g.rotate(-.0068*waves.bank)
+  g.translate(-640,-360)
   if(source){
+    const sea=ocean(source,i)
     const bands=detailed?78:52
-    g.globalAlpha=.88
+    g.globalAlpha=1
+    // Cover the top boundary on a trough, including the outer apertures.
+    g.drawImage(sea,0,horizon-18,1280,24,0,horizon-18,1280,24)
     for(let j=0;j<bands;j++){
       const z=j/bands,next=(j+1)/bands
       const y=horizon+300*z*z,bottom=horizon+300*next*next
@@ -226,7 +297,11 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       const dx=storm*(.36+z)*(4.8*sin(32*z-2.4*t)+2.9*sin(15*z+1.5*t)+.8*cos(75*z+4*t))
       const dy=slope(z),end=slope(next)
       const sy=max(0,y-1),height=min(720,bottom+1)-sy
-      if(height>0)g.drawImage(source,x0,sy,1280-x0,height,x0+dx,sy+dy,1280-x0,max(.5,height+end-dy+.18))
+      if(height>0&&sy<675){
+        g.drawImage(sea,x0,sy,1280-x0,height,x0+dx,sy+dy,1280-x0,max(.5,height+end-dy+.18))
+        if(dx<12)g.drawImage(sea,1275,sy,5,height,1279+dx,sy+dy,15-dx,max(.5,height+end-dy+.18))
+        if(!x0)g.drawImage(sea,0,sy,4,height,-14,sy+dy,15+dx,max(.5,height+end-dy+.18))
+      }
     }
   }
   const seeds=visibleWater(i,horizon,x0)
@@ -241,7 +316,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     const slope=.54*swell+.35*cross+.24*ripple
     const width=(1+z*4.8)*(1+2.9*n(j+980))
     const y=horizon+f*267+(slope*4.8+heave+roll*u)*storm*(.3+z)
-    const xx=x+2.4*swell+1.83*cross+.95*wind
+    const xx=x+2.4*swell+1.83*cross+.95*wind+1.6*sin(9*z+drift*.67)
     const spread=36+85*z+13*cross
     const moonlight=exp(-(((xx-reflection)/spread)**2))
     const torch=i===4?(.16+.78*beaconGlint)*exp(-(((xx-870-beaconSpan*.13)/(.42*spread+16))**2)):0
@@ -638,6 +713,20 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     if(i===1&&j%3===0)line(x,y,x+5*z*sin(4*t+j),y+z*2.7,1.87*z,'#9eab52',a)
     else if(i===3&&j%4)line(x,y,x+wind*1.4,y-1.8*z,1.7*z,'#382e28',a)
     else light(x,y,1.35+2.49*z,['#e7c7a1','#fffdd0','#ffe8ba','#ff752b','#bdddfa'][i],i===4?a*.46:a)
+  }
+  // Spray and reflected light are composited after the water. Hold out
+  // the foreground post and the hanging mooring line in those layers too.
+  if(i===1||i===3){
+    g.globalAlpha=1
+    g.globalCompositeOperation='destination-out'
+    if(i===1){
+      g.fill(area([[300,466],[410,463],[408,475],[339,478],[335,507],[305,506],[306,478],[300,478]]))
+      g.fill(area([[822,475],[849,475],[855,519],[846,579],[819,569],[819,533]]))
+    }else{
+      g.lineWidth=7
+      g.beginPath();g.moveTo(535,462);g.bezierCurveTo(616,502,718,531,840,494);g.stroke()
+      g.fill(area([[334,410],[371,410],[375,491],[333,489]]))
+    }
   }
   g.restore()
 }

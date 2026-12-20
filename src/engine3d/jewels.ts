@@ -11,9 +11,9 @@ export function jewel(p:T.Group,M:Mats,kind:'ruby'|'beryl'|'sapphire',y:number,z
  const tone=green?0x057350:ruby?0x780317:0x0b2164
  const back=new T.MeshStandardMaterial({roughness:.292,metalness:.52,vertexColors:true,side:T.DoubleSide})
  const crown=new T.MeshPhysicalMaterial({
-   color:green?0x91ffda:ruby?0xff958e:0x829fff,metalness:0,roughness:green?.039:.068,
-   ior:green?1.58:1.76,transmission:.994,thickness:rz*.98,attenuationDistance:rz*(green?1.29:1.13),
-   attenuationColor:tone,specularIntensity:.76
+   color:green?0xaaffdf:ruby?0xff958e:0x829fff,metalness:0,roughness:green?.039:.068,
+   ior:green?1.58:1.76,transmission:.994,thickness:rz*.98,attenuationDistance:rz*(green?1.54:1.13),
+   attenuationColor:tone,specularIntensity:green?.93:.76
  })
  back.name=kind+' · underfoil';crown.name=kind+' · transparent crown'
  const vein=new T.MeshStandardMaterial({color:green?0x469474:ruby?0x781b24:0x6982d5,metalness:.36,roughness:.24})
@@ -57,7 +57,9 @@ export function jewel(p:T.Group,M:Mats,kind:'ruby'|'beryl'|'sapphire',y:number,z
    const path=green?Math.min(1,.21*Math.abs(cos(Math.atan2(b,a)*6+1.44*r))+cloud**2*1.4+.18*Math.exp(-((cloud-.54)**2)*1500)):0
    const light=Math.exp(-(((a-.22)/.65)**2+((b+.56)/.33)**2))
    const u=(.1+f**3*.82+h**6*.94+path**3*.68+1.44*light)*(.84+.3*h)
-   const color=green?[.015*u,.69*u,.41*u]:ruby?[.64*u,.009*u,.041*u]:[.023*u,.073*u,.58*u]
+   // A radial cut under the beryl breaks up reflections below the polished table.
+   const facet=green?1+.20*Math.cos(12*Math.atan2(b,a)+.24)*r+.11*Math.sin(24*Math.atan2(b,a)-r):1
+   const color=green?[.019*u*facet,.74*u*facet,.49*u*facet]:ruby?[.64*u,.009*u,.041*u]:[.023*u,.073*u,.58*u]
    col.push(...color)
    const depth=green?-.089-.16*d: ruby?-.029-.13*d:-.3+.33*d
    pts.setXYZ(i,rx*a*taper(b)*.97,ry*b*.97,(depth+.035*(h-.5)+.033*path)*rz)

@@ -485,7 +485,10 @@ export function buildRelic(ch:Chest3D){
    const x=i%768/768,y=Math.floor(i/768)/512
    const warp=pfbm(x,y,8,4,177,4),v=y+.068*warp+.014*sin(2*PI*(4*x+3*y))
    const fibre=pfbm(x,v,14,59,54,5),grain=pfbm(x,v,74,187,89,3),streak=pfbm(x,v,5,24,35,4)
-   const tone=19+72*fibre**1.2+55*(grain-.5)+52*(streak-.5)-23*Math.exp(-((streak-.43)**2)*640)
+   // Fine checks travel with the fibres. The same grooves feed the PBR normal and roughness maps.
+   const vein=.5+.5*cos(2*PI*(129*v+4*warp+1.6*streak))
+   const fissure=vein**12*Math.min(1,Math.max(0,4*(fibre-.31)))
+   const tone=20+76*fibre**1.2+53*(grain-.5)+53*(streak-.5)-24*Math.exp(-((streak-.43)**2)*640)-19*fissure
    const patch=Math.max(0,warp+.38*grain-.81)*2.7
    im.data.set([tone+12*patch,tone*.76+30*patch,tone*.54+5*patch,255],4*i)
   }

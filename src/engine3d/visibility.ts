@@ -9,6 +9,9 @@ export function occlusionPass(renderer:T.WebGLRenderer){
  function draw(items:Item[],scene:T.Scene,camera:T.Camera){
   if(scene.overrideMaterial)return
   for(const {object,geometry,material:m,group} of items){
+   // Fully opaque leaves write depth themselves. Do not transform the dense
+   // two-sided blade mesh twice. The wood still occludes buried roots.
+   if(m.name.startsWith('Moss ·')||m.name==='Fissured bark'||m.name==='Protective wrap'&&geometry.attributes.position.count>60000)continue
    if(!object.isMesh||!m.visible||!m.depthWrite||!m.depthTest||m.depthFunc!==T.LessEqualDepth||
       m.transparent||m.alphaTest||m.alphaHash||m.polygonOffset||
       !(m instanceof T.MeshStandardMaterial)||m.wireframe||m.displacementMap||m.clippingPlanes)continue
