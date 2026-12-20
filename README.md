@@ -1,0 +1,58 @@
+# The Lost Treasures · Portfolio Rương 3D
+
+Portfolio Việt – Anh của Trần Minh Phương. Năm rương tương ứng với Giới thiệu, Kinh nghiệm, Sự kiện, Dự án học tập và Liên hệ. Người xem có thể mở sách 3D, lật trang hoặc dùng chế độ Đọc nhanh.
+
+## Chạy trên máy khác
+
+Cài Git và Node.js 24 kèm npm. Dùng Chrome có WebGL 2 và bật tăng tốc đồ họa để xem các cảnh 3D. Máy chủ cục bộ dùng `node:sqlite`. Mở PowerShell hoặc Terminal tại thư mục bạn muốn dùng để lưu dự án.
+
+```sh
+git clone https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D.git
+cd Porfolio-r-ng-3D
+npm ci
+npm run check
+npm run build
+npm test
+npm start
+```
+
+Mở [http://127.0.0.1:4321/](http://127.0.0.1:4321/) trên cùng máy. Dừng bằng Ctrl+C. Khi sửa mã nguồn, dừng máy chủ, chạy lại `npm run build` rồi `npm start`. Vite đứng riêng không cung cấp các tuyến API và cơ sở dữ liệu mà bản đầy đủ cần. Khi đổi cổng, dùng biến môi trường `PORT`.
+
+Lần chạy đầu, máy chủ tạo thư mục riêng `.local/` chứa dữ liệu SQLite, ảnh tải lên và khóa biên tập cục bộ `Owner.txt`. Chỉ chủ máy được giữ khóa này. Không cần khóa để xem portfolio. Bản chạy trên máy khác bắt đầu với nội dung mặc định trong mã nguồn. Dữ liệu và phiên đăng nhập trên website đang hoạt động tách biệt với bản này.
+
+## Xuất HTML dùng ngoại tuyến
+
+Sau bước build, chạy lệnh sau.
+
+```sh
+npm run offline
+```
+
+Mở `dist/Tran-Minh-Phuong-V24.4.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
+
+## Kiểm thử
+
+- `npm run check` kiểm tra kiểu TypeScript.
+- `npm test` sau khi build đối chiếu 111 MP3 với danh mục SHA-256, kiểm tra năm cảnh, phông chữ, worker 3D, 19 ảnh cùng gói ảnh thu nhỏ, API đọc sách và giới hạn thư mục máy chủ.
+- Trong Chrome, mở lần đầu với bộ nhớ đệm trống. Thử từng rương, lật trang, đóng sách, quan sát dây buộc, nắp rương và kiểm tra âm thanh khi đã bật loa.
+- Thử [Đọc nhanh mục Sự kiện](http://127.0.0.1:4321/#events) và [một album](http://127.0.0.1:4321/#events/esuhai-20-nam). Kiểm tra chuyển ngôn ngữ, mở ảnh, chuyển ảnh, đóng bằng Escape và quay về màn hình chính.
+
+## Cấu trúc dự án
+
+| Thư mục hoặc tệp | Nội dung |
+| --- | --- |
+| `src/engine3d/` | Three.js dựng hình học rương và sách khi chạy. Dữ liệu chạm khắc nằm trong `castings.json`, `profiles.json` và `arms.json`. Các mô-đun ở đây tạo bề mặt PBR, vật liệu, shader, ánh sáng, bóng, ngọc và dây buộc. Không cần tải thêm mô hình GLB/GLTF. |
+| `src/engine/` | Điều khiển nắp, camera, thao tác đọc, âm thanh và chuyển động của biển, thác, dung nham. |
+| `src/components/`, `src/portfolio/`, `src/content/` | Giao diện, nội dung song ngữ, trình xem ảnh, thông tin liên hệ và mã biên tập. |
+| `public/` | Ảnh cảnh, ảnh rương WebP và PNG dự phòng, ảnh sự kiện, phông chữ và MP3. |
+| `worker/`, `drizzle/`, `serve.mjs` | API, cấu trúc cơ sở dữ liệu và máy chủ chỉ lắng nghe trên máy cục bộ. |
+| `vite.config.ts`, `build.mjs` | Tạo gói ảnh thu nhỏ, biên dịch client và server. Tệp `.openai/hosting.json` khai báo tên liên kết DB và BUCKET chung. |
+| `export-web.mjs` | Đóng gói bản HTML dùng ngoại tuyến. |
+
+## Quyền sử dụng và dữ liệu
+
+Giữ lại [thông tin nguồn âm thanh](AUDIO_LICENSES.md), [danh mục âm thanh](AUDIO_ASSET_MANIFEST.json) và [giấy phép EB Garamond](public/fonts/OFL.txt). Các bản ghi âm được ghi nhận là CC0 trong danh mục. Báo cáo âm thanh là tài liệu của giai đoạn phát triển trước.
+
+Portfolio có tên, email, số điện thoại công khai và ảnh sự kiện đã được chủ portfolio duyệt. Việc công bố portfolio không mặc nhiên cấp quyền tái sử dụng hình ảnh, thư mời, thông tin cá nhân hoặc nhãn hiệu cho mục đích khác. Khi làm bản riêng, hãy thay nội dung và tài nguyên bằng những gì bạn có quyền sử dụng.
+
+Giữ mã truy cập, tệp môi trường, dữ liệu cá nhân chưa duyệt và thông tin triển khai ngoài Git. Nếu triển khai dịch vụ riêng, cấu hình nhận dạng chủ sở hữu, cơ sở dữ liệu, kho ảnh và bí mật tại dịch vụ đó. Khi chạy cục bộ, bạn không cần tài khoản dịch vụ hoặc Git LFS.

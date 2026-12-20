@@ -1,0 +1,148 @@
+.folio-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  pointer-events: none;
+  overflow: clip;
+  --reader-ui: 500 .925rem/1.22 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.folio-reader .reader-title {
+  top: 1.08rem;
+  left: 13.5rem;
+  right: 13.5rem;
+  letter-spacing: .11em;
+  font: 600 1.1rem/1.3 "EB Garamond",Georgia,serif;
+  text-shadow: 0 1px 5px #050200,0 1px 13px #050200;
+}
+.folio-reader .reader-switches,
+.folio-reader .reader-hud,
+.folio-reader .reader-toc {
+  pointer-events: auto;
+  font: var(--reader-ui);
+  background-color: #100e0af2;
+  border: 1px solid #c7965373;
+  color: #f7e8cc;
+  border-radius: 3px;
+}
+.folio-reader .reader-switches,
+.folio-reader .reader-extra {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.folio-reader .reader-switches {
+  position: absolute;
+  top: calc(.8rem + env(safe-area-inset-top));
+  left: 1.2rem;
+}
+.folio-reader :is(.reader-switches,.reader-hud,.reader-toc) button {
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+  padding: .36rem .58rem;
+  touch-action: manipulation;
+}
+.folio-reader :is(.reader-switches,.reader-hud,.reader-toc) button:focus-visible {
+  outline: 2px solid #ffe7ab;
+  outline-offset: -2px;
+}
+.folio-reader :is(.reader-switches,.reader-hud,.reader-toc) button:disabled { opacity: .48; cursor: default }
+.folio-reader :is(.reader-switches,.reader-hud,.reader-toc) button:enabled:hover,
+.folio-reader :is(.reader-switches,.reader-hud,.reader-toc) button[aria-current="page"],
+.folio-reader .reader-hud button[aria-expanded="true"] {
+  color: #ffdf9e;
+  background-color: #e3bc7526;
+}
+.folio-reader .reader-switches button:first-child { color: #cebb9d; border-right: 1px solid #ba955955 }
+.folio-reader .reader-switches [data-selected="true"] { font-weight: 750; color: #ffda8d }
+.folio-reader .reader-hud {
+  display: flex;
+  justify-content: center;
+  padding: 3px;
+  gap: 3px;
+  bottom: calc(.85rem + env(safe-area-inset-bottom));
+}
+.folio-reader .reader-hud button { white-space: nowrap }
+.folio-reader .reader-hud .reader-next { color: #ffdc97 }
+.folio-reader .reader-count { font-variant-numeric: tabular-nums; font-size: .875rem; color: #dfcaab }
+.folio-reader .reader-toc {
+  right: 50%;
+  transform: translateX(50%);
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  padding: .5rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: min(64dvh,calc(100dvh - 10rem));
+  width: 28rem;
+  overscroll-behavior: contain;
+}
+.folio-reader .reader-toc button { text-align: left; white-space: normal; overflow-wrap: anywhere }
+.folio-reader .reader-toc button:first-child { color: #f3cb7e; border-bottom: 1px solid #b7965e66 }
+.folio-reader .reader-toc .reader-mobile-edit { display: none }
+.folio-reader .reader-album-plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.folio-reader .reader-album-plane button {
+  pointer-events: auto;
+  position: absolute;
+  cursor: zoom-in;
+  touch-action: manipulation;
+  background: transparent;
+  border: none;
+  padding: 0;
+  user-select: none;
+}
+.folio-reader .reader-album-plane button:disabled { pointer-events: none; visibility: hidden }
+.folio-reader .reader-album-plane svg {
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  pointer-events: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-radius: 50%;
+  background: #100904bc;
+  border: 1px solid #f9dfacbe;
+  color: #fff0cc;
+  opacity: .72;
+}
+.folio-reader .reader-album-plane button:is(:hover,:focus-visible) {
+  outline: 2px solid #fff0c3;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 2px #673614;
+}
+.folio-reader .reader-album-plane button:is(:hover,:focus-visible) svg { opacity: 1; background: #fff1d0; color: #401b0c }
+
+@media (max-width: 1030px) {
+  .folio-reader .reader-hud .reader-edit { display: none }
+  .folio-reader .reader-toc .reader-mobile-edit { display: block }
+  .folio-reader .reader-hud button { padding-inline: .32rem }
+}
+@media (max-width: 850px) {
+  .folio-reader { --reader-ui: 500 .875rem/1.22 system-ui,-apple-system,"Segoe UI",sans-serif }
+  .folio-reader .reader-title { top: calc(3.65rem + env(safe-area-inset-top)); left: 0; right: 0; font-size: .98rem }
+  .folio-reader .reader-switches { top: calc(.55rem + env(safe-area-inset-top)); left: .55rem; gap: 0 }
+  .folio-reader .reader-switches button { padding-inline: .5rem }
+  .folio-reader .reader-hud { width: max-content; max-width: calc(100vw - .5rem); padding: 2px; gap: 1px; bottom: calc(.38rem + env(safe-area-inset-bottom)) }
+  .folio-reader .reader-toc { bottom: calc(6.65rem + env(safe-area-inset-bottom)); max-height: calc(100dvh - 12rem) }
+  .folio-reader .reader-count { font-size: .81rem }
+  .folio-reader .reader-extra { justify-content: center; gap: 0; order: 5; flex-basis: 100% }
+}
+@media (max-width: 360px) {
+  .folio-reader .reader-hud button { padding-inline: .18rem }
+  .folio-reader .reader-switches button { padding-inline: .33rem }
+}
+@media (max-height: 600px) {
+  .folio-reader .reader-title { display: none }
+  .folio-reader .reader-switches { top: .22rem }
+  .folio-reader .reader-hud { bottom: .16rem; padding: 0 }
+}
+@media (max-height: 520px) and (min-width: 670px) {
+  .folio-reader .reader-extra { order: 0; flex-basis: auto }
+}

@@ -1,0 +1,225 @@
+{
+  "esuhai-20-nam": [
+    {
+      "imageId": "esuhai-20-nam-01",
+      "thumb": "albums/esuhai-20-nam/01-thumb.webp",
+      "full": "albums/esuhai-20-nam/01.webp",
+      "caption": {
+        "vi": "Toàn cảnh khán phòng và sân khấu",
+        "en": "Wide view of the audience and stage"
+      },
+      "width": 2000,
+      "height": 1126
+    },
+    {
+      "imageId": "esuhai-20-nam-02",
+      "thumb": "albums/esuhai-20-nam/02-thumb.webp",
+      "full": "albums/esuhai-20-nam/02.webp",
+      "caption": {
+        "vi": "Sân khấu với dàn đèn màu hổ phách",
+        "en": "Stage with amber lighting"
+      },
+      "width": 2000,
+      "height": 1126
+    }
+  ],
+  "vada-next-forum-2026": [
+    {
+      "imageId": "vada-next-forum-2026-01",
+      "thumb": "albums/vada-next-forum-2026/01-thumb.webp",
+      "full": "albums/vada-next-forum-2026/01.webp",
+      "caption": {
+        "vi": "Phiên thảo luận tại diễn đàn",
+        "en": "Forum panel session"
+      },
+      "width": 2048,
+      "height": 1364
+    },
+    {
+      "imageId": "vada-next-forum-2026-02",
+      "thumb": "albums/vada-next-forum-2026/02-thumb.webp",
+      "full": "albums/vada-next-forum-2026/02.webp",
+      "caption": {
+        "vi": "Góc nhìn trên sân khấu diễn đàn",
+        "en": "View of the forum stage"
+      },
+      "width": 1536,
+      "height": 2048
+    },
+    {
+      "imageId": "vada-next-forum-2026-03",
+      "thumb": "albums/vada-next-forum-2026/03-thumb.webp",
+      "full": "albums/vada-next-forum-2026/03.webp",
+      "caption": {
+        "vi": "Thư mời VADA NEXT FORUM 2026",
+        "en": "VADA NEXT FORUM 2026 invitation"
+      },
+      "width": 1447,
+      "height": 2048
+    }
+  ],
+  "mot-chut-yeu-thuong-3": [
+    {
+      "imageId": "mot-chut-yeu-thuong-3-01",
+      "thumb": "albums/mot-chut-yeu-thuong-3/01-thumb.webp",
+      "full": "albums/mot-chut-yeu-thuong-3/01.webp",
+      "caption": {
+        "vi": "Góc sân khấu với biểu tượng trái tim",
+        "en": "Stage view with a heart-shaped prop"
+      },
+      "width": 767,
+      "height": 961
+    },
+    {
+      "imageId": "mot-chut-yeu-thuong-3-02",
+      "thumb": "albums/mot-chut-yeu-thuong-3/02-thumb.webp",
+      "full": "albums/mot-chut-yeu-thuong-3/02.webp",
+      "caption": {
+        "vi": "Poster chương trình",
+        "en": "Event poster"
+      },
+      "width": 1963,
+      "height": 1090
+    }
+  ],
+  "ban-giao-huong-xanh": [
+    {
+      "imageId": "ban-giao-huong-xanh-01",
+      "thumb": "albums/ban-giao-huong-xanh/01-thumb.webp",
+      "full": "albums/ban-giao-huong-xanh/01.webp",
+      "caption": {
+        "vi": "Tiết mục biểu diễn dưới dàn đèn đỏ",
+        "en": "Performance under red stage lighting"
+      },
+      "width": 2048,
+      "height": 1152
+    },
+    {
+      "imageId": "ban-giao-huong-xanh-02",
+      "thumb": "albums/ban-giao-huong-xanh/02-thumb.webp",
+      "full": "albums/ban-giao-huong-xanh/02.webp",
+      "caption": {
+        "vi": "Đội hình biểu diễn trên sân khấu",
+        "en": "Performers in formation onstage"
+      },
+      "width": 2048,
+      "height": 1152
+    },
+    {
+      "imageId": "ban-giao-huong-xanh-03",
+      "thumb": "albums/ban-giao-huong-xanh/03-thumb.webp",
+      "full": "albums/ban-giao-huong-xanh/03.webp",
+      "caption": {
+        "vi": "Poster chương trình",
+        "en": "Event poster"
+      },
+      "width": 1406,
+      "height": 2048
+    }
+  ],
+  "casting-giot-nuoc-mat": [
+    {
+      "imageId": "casting-giot-nuoc-mat-01",
+      "thumb": "albums/casting-giot-nuoc-mat/01-thumb.webp",
+      "full": "albums/casting-giot-nuoc-mat/01.webp",
+      "caption": {
+        "vi": "Ảnh tập thể tại buổi casting",
+        "en": "Group photo at the casting session"
+      },
+      "width": 2042,
+      "height": 1531
+    },
+    {
+      "imageId": "casting-giot-nuoc-mat-02",
+      "thumb": "albums/casting-giot-nuoc-mat/02-thumb.webp",
+      "full": "albums/casting-giot-nuoc-mat/02.webp",
+      "caption": {
+        "vi": "Góc thử vai nhìn qua màn hình quay",
+        "en": "Audition setup seen through a camera monitor"
+      },
+      "width": 2048,
+      "height": 1153
+    }
+  ],
+  "tan-so-20s": [
+    {
+      "imageId": "tan-so-20s-01",
+      "thumb": "albums/tan-so-20s/01-thumb.webp",
+      "full": "albums/tan-so-20s/01.webp",
+      "caption": {
+        "vi": "Ảnh tập thể của dự án",
+        "en": "Project group photo"
+      },
+      "width": 590,
+      "height": 393
+    },
+    {
+      "imageId": "tan-so-20s-02",
+      "thumb": "albums/tan-so-20s/02-thumb.webp",
+      "full": "albums/tan-so-20s/02.webp",
+      "caption": {
+        "vi": "Poster Tần Số 20s",
+        "en": "Tần Số 20s poster"
+      },
+      "width": 509,
+      "height": 720
+    },
+    {
+      "imageId": "tan-so-20s-03",
+      "thumb": "albums/tan-so-20s/03-thumb.webp",
+      "full": "albums/tan-so-20s/03.webp",
+      "caption": {
+        "vi": "Đạo cụ mô phỏng radio và phần quà",
+        "en": "Radio-inspired prop and gift bags"
+      },
+      "width": 2048,
+      "height": 1365
+    }
+  ],
+  "huong-vi-xu-hue": [
+    {
+      "imageId": "huong-vi-xu-hue-01",
+      "thumb": "albums/huong-vi-xu-hue/01-thumb.webp",
+      "full": "albums/huong-vi-xu-hue/01.webp",
+      "caption": {
+        "vi": "Phần trình bày món tại lớp",
+        "en": "Food presentation in class"
+      },
+      "width": 2048,
+      "height": 1153
+    },
+    {
+      "imageId": "huong-vi-xu-hue-02",
+      "thumb": "albums/huong-vi-xu-hue/02-thumb.webp",
+      "full": "albums/huong-vi-xu-hue/02.webp",
+      "caption": {
+        "vi": "Cận cảnh món ăn được trình bày",
+        "en": "Close-up of the plated food"
+      },
+      "width": 2048,
+      "height": 1153
+    },
+    {
+      "imageId": "huong-vi-xu-hue-03",
+      "thumb": "albums/huong-vi-xu-hue/03-thumb.webp",
+      "full": "albums/huong-vi-xu-hue/03.webp",
+      "caption": {
+        "vi": "Người tham gia trong một hoạt động tại lớp",
+        "en": "Participants in a classroom activity"
+      },
+      "width": 2048,
+      "height": 1153
+    },
+    {
+      "imageId": "huong-vi-xu-hue-04",
+      "thumb": "albums/huong-vi-xu-hue/04-thumb.webp",
+      "full": "albums/huong-vi-xu-hue/04.webp",
+      "caption": {
+        "vi": "Tương tác với người tham gia trong lớp",
+        "en": "Audience interaction in class"
+      },
+      "width": 2048,
+      "height": 1153
+    }
+  ]
+}

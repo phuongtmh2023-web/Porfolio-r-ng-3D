@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS login_attempts (actor TEXT PRIMARY KEY, started INTEGER NOT NULL, attempts INTEGER NOT NULL);
