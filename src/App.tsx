@@ -158,9 +158,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   const [target,requestWorld]=useState(route.mode==='book'?route.world:0)
   const [fault,warning]=useState('')
   const [retry,again]=useState(0)
-  const setAutoIntent=useCallback((q:Quality)=>{autoNext.current=q},[])
 
-  const autoNext=useRef<Quality|undefined>(undefined)
   useEffect(()=>{
     if(!dir)return
     const canvas=dir.stage.canvas
@@ -199,11 +197,10 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
     if(cine||!dir?.stage.chest||dir.heroes.state==='LOST')return
     const n=(next+N)%N
     if(n===target)return
-    if(profile==='auto'&&autoNext.current){setQuality(autoNext.current);autoNext.current=undefined}
     audio.prepareScene(n)
     dir.signalSelection(offsetOf(n,active),reduced)
     warmAll(true);readyWorld(-1);requestWorld(n);audio.uiTick()
-  },[cine,dir,profile,target,active,reduced])
+  },[cine,dir,target,active,reduced])
   const step=useCallback((d:number)=>select(target+d),[target,select])
 
   const [menu,showMenu]=useState(false)
@@ -512,7 +509,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
 
       {entered&&!cine&&fault&&<div className="hero-fault" role="alert">{vi?fault:'3D view unavailable.'}<button onClick={()=>go(active)}>{tr('Đọc nhanh','Quick read')}</button>{fault&&<button className="hud-btn" style={{pointerEvents:'auto'}} onClick={()=>{if(dir?.heroes.state==='LOST')location.reload();else again(n=>n+1)}}>{tr('Thử lại','Retry')}</button>}</div>}
       {!window.treasureSnapshot&&<Access/>}
-      {dir&&<Debug dir={dir} profile={profile} visible={debug} adjust={setAutoIntent}/>}
+      {dir&&<Debug dir={dir} profile={profile} visible={debug}/>}
       {/* cinematic fade-in */}
       <div className="intro absolute inset-0 z-[100] bg-black" />
     </div>

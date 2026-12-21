@@ -1,7 +1,7 @@
-name: V24.7 build and source-integrity gate
+name: V25.0 build and source-integrity gate
 on:
   push:
-    branches: [main, v24.7-qa]
+    branches: [main, v25.0-living-world]
   pull_request:
     branches: [main]
 
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: v247-qa-${{ github.ref }}
+  group: v250-qa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -31,15 +31,15 @@ jobs:
       - name: Build web and worker
         run: npm run build
       - name: Smoke test built app
-        run: npm test
+        run: node --test tests/*.test.mjs
       - name: Create offline portfolio
         run: |
           npm run offline
-          test -s dist/Tran-Minh-Phuong-V24.7.html
+          test -s dist/Tran-Minh-Phuong-V25.0.html
       - name: Archive offline preview (not deployment)
         uses: actions/upload-artifact@v4
         with:
           name: the-lost-treasures-v24-7-offline-preview
-          path: dist/Tran-Minh-Phuong-V24.7.html
+          path: dist/Tran-Minh-Phuong-V25.0.html
           if-no-files-found: error
           retention-days: 7

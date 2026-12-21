@@ -151,9 +151,13 @@ export const kit=[
   ]
  }
 ]
+// Only real takes from the existing CC0 catalogue. The spout cue is water
+// spray, never a fabricated whale call. The wing cue is practical cloth Foley.
+export const cues={impact:'surf',vent:'bubbles',wing:'sail',swim:'lull',spout:'spray',hull:'foam',steam:'vapor'}
+const additions=[['lull','sail'],['lull','sail'],['sail'],['surf','vapor','bubbles','sail'],['lull','spray']]
 export function library(world:number,ambient:boolean){
  const k=kit[world],env=ambient?beds[world].map(x=>x[0]):[]
  return [...new Set([k.body,k.strain,...env.slice(0,1),k.rattle,k.turn,k.unlock,k.up,...env.slice(1),
   ...Object.values(k).flat().filter((s):s is string=>typeof s==='string'),'linen','buff',
-  ...(ambient?details[world].map(x=>x[0]):[])])]
+  ...(ambient?['foam',...additions[world],...details[world].map(x=>x[0])]:[])])]
 }

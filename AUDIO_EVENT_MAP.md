@@ -204,3 +204,12 @@ Gỗ cứng, móc mảnh, vải, giấy thư
 - ARCHIVE_REVEAL, ARCHIVE_OPENING, UNFASTEN, BINDING_DRAW, BINDING_DROP lần lượt nhấc, chạm, nhả, kéo và buông. Khi trả, các mốc drawLaces, fasten, tightenKnot và archiveReturn bám dây buộc và chuyển động trả sách. Đóng nắp dùng một đoạn ma sát khác, tiếp đến va đập và tiếng chốt gài.
 - Mỗi lần nhấc trang tạo một đầu đọc ma sát, bám tốc độ theo thời gian. Giữ tại chỗ làm gain về 0. Hủy trả giấy chỉ có tiếng chạm nhẹ. Khi đã quyết định đi tiếp mới phát tiếng qua gáy rồi đặt xuống. Các lần lật liên tiếp tránh lặp đúng đoạn trước.
 - Điều khiển giao diện dùng linen. Chạm dấu dùng buff để mô phỏng. Không gắn âm thanh trực tiếp với tia sáng hay màu sắc.
+
+## V25.0 · Living world
+
+Các mốc va mạn, đá chạm nước, hơi nóng và miệng phun dùng lần lượt
+`foam`, `surf`, `vapor` và `bubbles` trong danh mục CC0. Hai bản địa nhiệt
+là tiếng bùn sôi và hơi nước. Vỗ cánh dùng vải buồm `sail` làm Foley.
+Trăn bơi dùng `lull`. Cá voi trồi lên dùng `spray` cho nước bắn.
+Chưa có bản ghi tiếng thở cá voi riêng. Vị trí nguồn theo tọa độ cảnh,
+cường độ theo vận tốc và mỗi loại có khoảng nghỉ riêng.

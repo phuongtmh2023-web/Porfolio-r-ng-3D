@@ -1,5 +1,5 @@
 import type { Camera, Object3D } from 'three'
-import {beds,details,kit,library} from './acoustics'
+import {beds,details,kit,library,cues} from './acoustics'
 
 type Point=[number,number,number]
 type Anchor='lock'|'hinge'|'left'|'right'|'gap'|'book'|'body'
@@ -287,6 +287,17 @@ class AudioEngine {
  duckAmbience(n:number,secs:number){
   this.duck=n
   if(this.ctx)track(this.focus.gain,this.duck*this.approachGain,this.ctx.currentTime,secs/3)
+ }
+ environmentCue(cue:keyof typeof cues,x:number,z:number,speed:number){
+   if(!this.ctx||!this.settings.ambient||this.muted||document.hidden||this.scene!==this.world)return
+   if(!this.once('event-'+cue,cue==='hull'?2.9:cue==='impact'?.48:.95))return
+   const id=cues[cue]
+   const group=cue==='wing'?'wildlife':cue==='vent'||cue==='steam'?'weather':'ocean'
+   const gain=(cue==='impact'?.55:cue==='vent'?.50:cue==='hull'?.145:.26)*clamp(speed)
+   this.play(id,group,gain,[x*.65,cue==='wing'||cue==='vent'?3:.22,-z*.64],{
+     rate:.94+clamp(speed)*.10,dur:cue==='vent'?2.64:cue==='wing'?.31:cue==='impact'?1.18:.84,fade:.042
+   })
+   if(cue==='impact'&&speed>.69&&this.once('sea-steam',1.6))this.play(cues.steam,'weather',.19,[x*.65,.74,-z*.64],{dur:1.36,fade:.12})
  }
  weather(i:number,gust:number){if(this.scene===i)this.wind=gust}
  private ambienceFrame=()=>{

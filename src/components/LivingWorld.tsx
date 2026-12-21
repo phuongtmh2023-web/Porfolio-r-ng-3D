@@ -368,7 +368,17 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
         g.restore()
       }
     }
-    const heat=.51+.12*sin(3.72*t)+.1*sin(10*t)+.05*cos(17.31*t)
+    const age=ocean.volcanicAge
+    const pressure=clamp((age+4)/4)*clamp((8-age)/6)
+    const blast=clamp((age+.32)/.54)*clamp((3.8-age)/3)
+    light(478,174,90+82*pressure,'#ff6924',.35*pressure+.42*blast,1.08,true)
+    for(let j=0;j<16&&age>0&&age<13;j++){
+      const f=clamp((age-j*.22)/7.3)
+      if(!f||f===1)continue
+      const x=475+wind*109*f+23*sin(j*2.34)*f
+      light(x,168-223*f,30+134*f,j%3?'#422f2a':'#322c2c',.54*sin(PI*f),.89,true)
+    }
+    const heat=.39+.15*pressure+.12*sin(3.72*t)+.1*sin(10*t)+.05*cos(17.31*t)
     light(485,171,83,'#ff5906',heat,.8)
     lava(g,t,left,right)
     // Radiant heat from travelling fronts scatters onto adjacent rock.
@@ -383,7 +393,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       const x=460+54*n(j+99)+a*(67*wind+18*sin(4*a+2*j)),y=173-187*a
       light(x,y,57+a*142,j%3?'#342d2e':'#5b4a45',.45*sin(PI*a),.6,true)
     }
-    for(let j=0;j<116;j++){
+    for(let j=0;j<26+90*blast;j++){
       const a=fract(n(j)+t*(.41+.28*n(j+2))),v=95+106*n(j+34)
       const x=475+(n(j+99)-.5)*192*a+a*a*48*wind,y=166-v*a*2+340*a*a
       line(x,y,x+.67,y+(680*a-2*v)*.009,.6+1.08*n(j+1),'#ffb954',.86*(1-a))

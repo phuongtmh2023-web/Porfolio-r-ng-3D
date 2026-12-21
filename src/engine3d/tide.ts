@@ -1,3 +1,5 @@
+import {audio} from '../engine/audio'
+import {Wildlife} from './wildlife'
 import * as T from 'three'
 import {ocean,horizon,drafts,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
 import {waterTexture,mask} from '../engine/shore'
@@ -156,15 +158,15 @@ class Spray{
    scene.add(this.points)
  }
  clear(){this.state.fill(0);this.last.fill(0);this.count=0}
- emit(x:number,z:number,power:number,n:number,dx=0){
-   const y=ocean.height(x,z),wind=windSign[ocean.world]
+ emit(x:number,z:number,power:number,n:number,dx=0,plumeY?:number){
+   const y=plumeY??ocean.height(x,z),wind=windSign[ocean.world],spread=plumeY===undefined?power:power*.135
    for(let j=0;j<n;j++){
      const k=7*(this.cursor++%384),angle=this.random()*6.283
      this.count=Math.min(384,this.count+1)
      this.state[k]=x;this.state[k+1]=y;this.state[k+2]=z
-     this.state[k+3]=dx+.17*wind+Math.cos(angle)*power*this.random()
+     this.state[k+3]=dx+.17*wind+Math.cos(angle)*spread*this.random()
      this.state[k+4]=(.57+this.random())*power
-     this.state[k+5]=Math.sin(angle)*power*.78
+     this.state[k+5]=Math.sin(angle)*spread*.78
      this.state[k+6]=ocean.time
    }
  }
@@ -174,7 +176,10 @@ class Spray{
      const k=j*4
      if(s[k+3]&&s[k+2]!==this.last[j]){
        this.last[j]=s[k+2]
-       if(ocean.time-s[k+2]<.12)this.emit(s[k],s[k+1],1.12+s[k+3]*3,low?6:14,.27*Math.sign(s[k]))
+       if(ocean.time-s[k+2]<.12){
+         this.emit(s[k],s[k+1],1.12+s[k+3]*3,low?6:14,.27*Math.sign(s[k]))
+         audio.environmentCue('hull',s[k],s[k+1],s[k+3]*5)
+       }
      }
    }
    const a=this.state,v=this.position
@@ -215,6 +220,7 @@ export class Tide{
    uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,depthWrite:false
  }))
  private spray=new Spray(this.scene,this.u)
+ private wildlife=new Wildlife(this.scene,this.u)
  private key=new T.DirectionalLight(0xffedd9,2.15)
  private fill=new T.HemisphereLight(0xe8f5ff,0x5c7881,1.46)
  private world=-1
@@ -289,6 +295,7 @@ export class Tide{
    u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(start-680,start+span-600)
    u.eye.value=camera.position.y;u.density.value=k
    u.drift.value=weather(i,ocean.seconds).drift;u.time.value=ocean.seconds
+   this.wildlife.update(i,start,start+span,this.low,still,this.spray)
    this.spray.update(this.low)
    const gl=r.getContext() as WebGL2RenderingContext,e=this.meter
    const q=e&&++this.frame%8===0&&this.queries.length<3?gl.createQuery():null
@@ -301,6 +308,7 @@ export class Tide{
  dispose(){
    const gl=this.r.getContext() as WebGL2RenderingContext
    for(const q of this.queries)gl.deleteQuery(q)
+   this.wildlife.dispose()
    this.cache.forEach(t=>{t.surface.dispose();t.coverage.dispose()})
    this.scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();o.material.dispose()}})
    this.r.dispose();this.r.domElement.remove()
