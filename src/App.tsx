@@ -158,12 +158,12 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   const [fault,warning]=useState('')
   const [retry,again]=useState(0)
   const setAutoIntent=useCallback((q:Quality)=>{autoNext.current=q},[])
-  const switching=useRef(false)
+
   const autoNext=useRef<Quality|undefined>(undefined)
   useEffect(()=>{
     if(!dir)return
     const canvas=dir.stage.canvas
-    function lost(e:Event){e.preventDefault();switching.current=false;dir!.suspend();readyWorld(-1);warning('Mất kết nối đồ họa. Đang chờ khôi phục…')}
+    function lost(e:Event){e.preventDefault();dir!.suspend();readyWorld(-1);warning('Mất kết nối đồ họa. Đang chờ khôi phục…')}
     function restore(){dir!.stage.restoreContext();dir!.heroes.state='LOADING';again(n=>n+1)}
     canvas.addEventListener('webglcontextlost',lost)
     canvas.addEventListener('webglcontextrestored',restore)
@@ -171,14 +171,12 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   },[dir])
   useEffect(()=>{
     if(!dir||cine||dir.heroes.state==='LOST')return
-    if(dir.isFocused&&dir.stage.chest?.worldIdx===target&&dir.book.single===mobile&&dir.stage.quality===quality)return
+    if(dir.isFocused&&dir.stage.chest?.worldIdx===target&&dir.book.single===mobile&&dir.stage.quality===quality){readyWorld(target);return}
     let live=true
     readyWorld(-1);warning('')
     const direction=offsetOf(target,active)<0?-1:1
-    const flank=target===active?null:Promise.allSettled(WORLDS.map((_,i)=>slot(i)))
-    void Promise.all([dir.prepare(target,quality,mobile,reduced),flank]).then(async()=>{
+    void dir.prepare(target,quality,mobile,reduced).then(async()=>{
       if(!live||dir.heroes.state==='LOST')return
-      switching.current=true
       const jumpers=WORLDS.flatMap((_,i)=>Math.abs(offsetOf(i,target)-offsetOf(i,active))>2?[i]:[])
       await dir.present(target,quality,reduced,()=>{
         flushSync(()=>{setJump(jumpers);setActive(target);setHover(false)})
@@ -186,24 +184,25 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
         if(jumpers.length)requestAnimationFrame(()=>requestAnimationFrame(()=>setJump([])))
       })
       if(!live)return
-      switching.current=false;readyWorld(target)
+      readyWorld(target)
       dir.heroes.predict(target,direction)
     }).catch(e=>{
       if(!live||dir.heroes.state==='LOST')return
       console.error('Hero readiness',String(e))
-      switching.current=false;dir.invalidate();warning('Chưa tải được rương.')
+      dir.invalidate();warning('Chưa tải được rương.')
     })
-    return ()=>{live=false;switching.current=false}
+    return ()=>{live=false}
   },[dir,target,quality,mobile,retry,cine])
 
   const select=useCallback((next:number)=>{
-    if(cine||switching.current||!dir?.stage.chest||dir.heroes.state==='LOST')return
+    if(cine||!dir?.stage.chest||dir.heroes.state==='LOST')return
     const n=(next+N)%N
     if(n===target)return
     if(profile==='auto'&&autoNext.current){setQuality(autoNext.current);autoNext.current=undefined}
     audio.prepareScene(n)
+    dir.signalSelection(offsetOf(n,active),reduced)
     warmAll(true);readyWorld(-1);requestWorld(n);audio.uiTick()
-  },[cine,dir,profile,target])
+  },[cine,dir,profile,target,active,reduced])
   const step=useCallback((d:number)=>select(target+d),[target,select])
 
   const [menu,showMenu]=useState(false)
@@ -270,7 +269,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
     const onWheel = (e: WheelEvent) => {
       if (cine||settings) return;
       const now = Date.now();
-      if (now - wheelLock.current < 900) return;
+      if (now - wheelLock.current < 220) return;
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (Math.abs(d) < 12) return;
       wheelLock.current = now;
@@ -326,7 +325,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
           style={{ transform: "translate3d(calc(var(--mx) * -0.9vw), calc(var(--my) * -0.6vh), 0)", transition: "transform 0.8s ease-out" }}
         >
           {WORLDS.map((wd, i) => (
-            <div key={wd.id} className="absolute inset-0" style={{ opacity: i === active ? 1 : 0, transition: "opacity 1.5s ease-in-out" }}>
+            <div key={wd.id} className="absolute inset-0" style={{ opacity: i === active ? 1 : 0, transition: reduced?"none":"opacity .68s ease-in-out" }}>
               <LivingWorld index={i} id={wd.id} active={i===active} reduced={reduced} reading={reading} quality={quality}/>
             </div>
           ))}
@@ -337,7 +336,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
             key={`light-${wd.id}`}
             className="pointer-events-none absolute inset-0"
             style={{
-              inset: "-7% -5%", opacity: i === active ? 1 : 0, transition: "opacity 1.5s ease-in-out",
+              inset: "-7% -5%", opacity: i === active ? 1 : 0, transition: reduced?"none":"opacity .68s ease-in-out",
               background: `radial-gradient(ellipse 42% 34% at 50% 76%, ${wd.light}, transparent 70%), radial-gradient(ellipse 60% 40% at 50% 40%, ${wd.light.replace(/[\d.]+\)$/, "0.10)")}, transparent 75%)`,
               mixBlendMode: "screen",
             }}
@@ -364,7 +363,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
             const s = SLOT[off];
             const jumping = jump.includes(i);
             const hero = off === 0;
-            const dur = "1.15s";
+            const dur = reduced?"0s":"0.64s";
             const ease = "cubic-bezier(0.22, 0.8, 0.2, 1)";
             const lift = hero && hover && !cine ? 1.07 : 1;
             return (
@@ -446,7 +445,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
       <section style={fade} className="pt-bottom" onPointerDown={e=>e.stopPropagation()}>
         <div className="pt-carousel">
          <button type="button" aria-label={tr('Rương trước','Previous chest')} onClick={()=>step(-1)} className="arrow-btn prev"><Arrow dir="left" color={w.accent}/></button>
-         <div className="pt-info" aria-live="polite"><span>{pad(w.id)} / {pad(N)} · {w.world}</span><h2>{ARCHIVES[active].title}</h2></div>
+         <div className="pt-info" data-target={target} aria-live="polite"><span>{pad(WORLDS[target].id)} / {pad(N)} · {WORLDS[target].world}</span><h2>{ARCHIVES[target].title}</h2></div>
          <button type="button" aria-label={tr('Rương sau','Next chest')} onClick={()=>step(1)} className="arrow-btn next"><Arrow dir="right" color={w.accent}/></button>
         </div>
         <div className="pt-method">

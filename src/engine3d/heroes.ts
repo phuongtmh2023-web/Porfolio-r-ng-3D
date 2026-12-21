@@ -1,3 +1,4 @@
+import {prepareGems} from './refraction'
 import {packedFinish} from './visibility'
 import {bindFacing} from './facing'
 import * as T from 'three'
@@ -92,9 +93,25 @@ export function cancelHero(){initial?.worker.terminate();initial=undefined}
 export class PersistentHeroAssetManager{
  state='LOADING'
  readonly assets=new Map<number,Entry>()
- private readonly small=((navigator as Navigator&{deviceMemory?:number}).deviceMemory??8)<=4||innerWidth<769
+ private readonly memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory??4
+ private readonly small=this.memory<=4||innerWidth<769
+ private idle=0
+ private warmToken=0
+ private cancelWarm(){
+   this.warmToken++
+   window.clearTimeout(this.idle)
+   this.pending=[]
+ }
+ private schedule(task:()=>void,ms:number){
+   const token=this.warmToken
+   this.idle=window.setTimeout(()=>{
+     const run=()=>{if(token===this.warmToken&&!this.disposed&&!document.hidden&&!this.locked&&this.state==='INTERACTION_ENABLED')task()}
+     if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:800})
+     else run()
+   },ms)
+ }
  private readonly cap=this.small?2:3
- private readonly budget=(this.small?155:370)*1024*1024
+ private readonly budget=(this.memory<=2?130:this.small?182:330)*1024*1024
  private worker?:Worker
  private job?:{i:number,promise:Promise<Entry>,stop:()=>void}
  private pending:number[]=[]
@@ -166,7 +183,7 @@ export class PersistentHeroAssetManager{
   return promise
  }
  async require(i:number){
-  this.pending=[];this.state='PREPARING'
+  this.cancelWarm();this.state='PREPARING'
   if(this.job&&this.job.i!==i)this.job.stop()
   try{return await this.load(i,true)}
   catch(e){if(e instanceof DOMException)throw e;return this.load(i,true)}
@@ -178,7 +195,19 @@ export class PersistentHeroAssetManager{
    const p=m as T.MeshStandardMaterial
    if(p.map&&p.isMeshStandardMaterial&&(!p.normalMap||!p.roughnessMap))throw Error('Missing PBR channels '+m.name)
   }
-  for(const t of e.maps)r.initTexture(t)
+  prepareGems(e.ch.root)
+  // Yield between upload batches on a cold switch. A superseded selection
+  // cannot touch disposed geometries or publish its old camera pose.
+  let start=performance.now()
+  for(const t of e.maps){
+    if(this.disposed||this.assets.get(i)!==e)return
+    r.initTexture(t)
+    if(performance.now()-start>4){
+      await new Promise<void>(resolve=>setTimeout(resolve,0))
+      start=performance.now()
+    }
+  }
+  if(this.disposed||this.assets.get(i)!==e)return
   // Initialize cover, page and binding maps even on currently hidden leaves.
   const warm=new Set<T.Texture>()
   st.book.group.traverse(o=>{
@@ -199,37 +228,65 @@ export class PersistentHeroAssetManager{
  reveal(i:number){
   const st=this.st,e=this.assets.get(i)
   if(!e||e.ch!==st.chest||!st.scene.environment||!st.key.shadow.map||!st.renderer.info.render.triangles||st.renderer.getContext().isContextLost())throw Error('Incomplete render')
-  // Release the previous hero after the swap on narrow screens. Otherwise
-  // two full sets of textures, geometry and the speculative worker compete
-  // with the active chest for memory.
-  if(this.small){
-    for(const [k,old] of this.assets)if(k!==i&&old!==this.locked){this.drop(old);this.assets.delete(k)}
-    if(!this.job){this.worker?.terminate();this.worker=undefined}
+  this.trim(i)
+  // A 1024 cube has six faces. Keep the rig, release its inactive point atlas.
+  for(const old of this.assets.values())if(old!==e){
+    const lamp=old.ch.innerLight.shadow
+    if(lamp.map){lamp.dispose();lamp.map=null}
   }
   this.state='HERO_READY'
   st.canvas.dataset.hero=String(i)
  }
  predict(i:number,direction=1){
-  if(this.small||this.disposed||this.locked||this.state!=='INTERACTION_ENABLED'||typeof OffscreenCanvas==='undefined')return
-  this.pending=[(i+5+direction)%5,(i+5-direction)%5].filter(n=>!this.assets.has(n))
-  this.pump()
+  if(this.disposed||this.locked||this.state!=='INTERACTION_ENABLED'||typeof OffscreenCanvas==='undefined')return
+  this.cancelWarm()
+  const ahead=(i+5+direction)%5
+  this.pending=[ahead,(i+5-direction)%5].slice(0,this.cap-1).filter(n=>!this.assets.has(n))
+  this.schedule(()=>{
+    this.st.book.warmStock(archiveForWorld(ahead),this.st.quality)
+    if(this.memory>2)this.pump()
+  },450)
  }
  private pump(){
   if(!this.pending.length||this.job||this.disposed||this.locked||this.state!=='INTERACTION_ENABLED')return
-  const i=this.pending.shift()!
-  void this.load(i,false).then(()=>this.pump(),()=>{})
+  const i=this.pending.shift()!,token=this.warmToken
+  void this.load(i,false).then(e=>{
+    const valid=()=>token===this.warmToken&&this.assets.get(i)===e&&!this.locked&&!this.disposed
+    if(!valid())return
+    const textures=[...e.maps]
+    const step=()=>{
+      if(!valid())return
+      const t=performance.now(),r=this.st.renderer
+      while(textures.length&&performance.now()-t<3)r.initTexture(textures.pop()!)
+      if(textures.length){this.schedule(step,16);return}
+      prepareGems(e.ch.root)
+      this.schedule(()=>{
+        if(!valid())return
+        const lights=new T.Scene()
+        lights.environment=this.st.prepareEnvironment(i)
+        lights.add(this.st.key.clone(),this.st.rim.clone(),this.st.fill.clone(),this.st.read.clone(),this.st.readFill.clone(),e.ch.innerLight.clone())
+        const group=new T.Group()
+        group.children=e.ch.root.children.filter(o=>o!==e.ch.innerLight)
+        void r.compileAsync(group,this.st.camera,lights).catch(()=>{}).finally(()=>{
+          group.children=[]
+          if(valid())this.schedule(()=>this.pump(),180)
+        })
+      },60)
+    }
+    this.schedule(step,50)
+  },()=>{})
  }
  hint(i:number){
-  if(this.state!=='INTERACTION_ENABLED'||this.locked||this.assets.has(i)||this.small)return
-  this.pending=[i,...this.pending.filter(n=>n!==i)];this.pump()
+  if(this.state!=='INTERACTION_ENABLED'||this.locked||this.assets.has(i)||this.job?.i===i)return
+  this.pending=[i];this.schedule(()=>this.pump(),90)
  }
  lock(i:number){
   if(this.state!=='INTERACTION_ENABLED'||this.st.chest!==this.get(i))return false
-  this.locked=this.assets.get(i);this.state='LOCKED';this.pending=[];this.job?.stop();return true
+  this.locked=this.assets.get(i);this.state='LOCKED';this.cancelWarm();this.job?.stop();return true
  }
  unlock(){this.locked=undefined;this.state='INTERACTION_ENABLED'}
  dispose(){
-  this.disposed=true;this.job?.stop();this.worker?.terminate()
+  this.disposed=true;this.cancelWarm();this.job?.stop();this.worker?.terminate()
   this.assets.forEach(e=>this.drop(e));this.assets.clear()
  }
 }

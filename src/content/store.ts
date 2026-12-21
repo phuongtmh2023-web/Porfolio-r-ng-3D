@@ -3,7 +3,7 @@ import {hydrate} from '../portfolio/locale'
 import {useSyncExternalStore} from 'react'
 declare global{
  interface Window{
-   treasureSnapshot?:{worker:string,assets:Record<string,string>,books:Archive[],media:Record<string,string>}
+   treasureSnapshot?:{worker:string,paperWorker:string,assets:Record<string,string>,books:Archive[],media:Record<string,string>}
  }
 }
 export async function request(path:string,body?:object|Blob){

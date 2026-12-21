@@ -71,7 +71,10 @@ function intersecting(items:Item[],frontOnly:boolean,gem:T.Mesh){
 type Item={object:T.Mesh,material:T.MeshPhysicalMaterial}
 const bounds=new T.Box3(), vp=new T.Matrix4(),crop=new T.Matrix4(),projection=new T.Matrix4(),frustum=new T.Frustum()
 const tile={value:new T.Vector4(1,1,0,0)}, fullWidth={value:1}
+const ready=new WeakSet<T.Object3D>()
 export function prepareGems(root:T.Object3D){
+ if(ready.has(root))return
+ ready.add(root)
  root.traverse(o=>{
   if(!(o instanceof T.Mesh))return
   partition(o.geometry)

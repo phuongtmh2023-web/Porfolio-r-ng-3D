@@ -1,14 +1,16 @@
+import {StockCache} from './stockCache'
+import {paperTones} from './stock'
 import {engraving} from './engravings';
 import {stamp} from "./stamps";
 import {ink,illustrations,type Zone} from '../engine/ink'
-import { tooling, rulePaper, printArms, makeImpression, followPage } from "./binding";
+import { tooling, printArms, makeImpression, followPage } from "./binding";
 import { relief } from "./royal";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Archive } from "../content/archives";
-import { coverLettering, makeParchment, type PageSpec } from "../engine/paper";
+import { coverLettering, type PageSpec } from "../engine/paper";
 import { audio } from "../engine/audio";
-import { makeLeatherPBR, makePageEdge, makeMetal, pbr, pfbm, type PBR, type RGB } from "./materials";
+import { makeMetal, pbr, pfbm, type PBR, type RGB } from "./materials";
 
 export type PageState = "PAGE_IDLE" | "PAGE_CORNER_HOVER" | "PAGE_LIFTING" | "PAGE_CROSSING_SPINE" | "PAGE_DRAGGING" | "PAGE_CURLING" | "PAGE_TURNING" | "PAGE_SETTLING" | "PAGE_COMPLETE";
 export interface Rect { x: number; y: number; w: number; h: number; m?: string }
@@ -126,11 +128,15 @@ export class Book3D {
     this.N = this.leaves.length;
     this.nPages = Math.max(1, this.N - 1);
   }
+  readonly stock=new StockCache()
+  warmStock(arch:Archive,quality:Quality){
+    this.stock.warm({world:arch.worldIdx,burn:!!arch.cover.burn,width:quality==='ultra'||quality==='high'?768:512})
+  }
   async load(arch: Archive, opts: { single: boolean; quality: Quality; reduced: boolean }) {
     const my = ++this.loadTok;
     const pages=illustrations(arch).then(()=>null,error=>({error}))
     this.arch = arch; this.single = opts.single; this.quality = opts.quality; this.reduced = opts.reduced;
-    this.paper = arch.worldIdx===2 ? [205,177,142] : ([[202,178,142],[201,179,132],[],[186,145,104],[215,190,151]][arch.worldIdx] as RGB); this.strap = 0; this.seal = 0; this.turning = null; this.chain++; this.t = 0;this.peek=this.peekTarget=0;this.state="PAGE_IDLE";
+    this.paper = paperTones[arch.worldIdx]; this.strap = 0; this.seal = 0; this.turning = null; this.chain++; this.t = 0;this.peek=this.peekTarget=0;this.state="PAGE_IDLE";
     this.resolution=1200;this.layout(arch)
     this.Ttot = [.034,.041,.036,.039,.033][arch.worldIdx];
     this.disposeMeshes();
@@ -139,9 +145,11 @@ export class Book3D {
     const hi = this.quality === "ultra" || this.quality === "high";
     const tw = hi ? 768 : 512, th = Math.round(tw / 0.72);
     this.baseR = []; this.baseL = [];
-    for (let v = 0; v < 2; v++) {
-      const c = makeParchment(tw, th, this.paper.map((x, i) => x * (0.97 + v * 0.025 - (i === 2 ? 0.02 * v : 0))) as RGB, !!arch.cover.burn, arch.worldIdx * 5 + v + 1);
-      rulePaper(c);
+    const material=await this.stock.get({world:arch.worldIdx,width:tw,burn:!!arch.cover.burn},()=>my===this.loadTok)
+    if(!material)return
+    const {sheets,leather,edge}=material
+    this.pbrs.push(leather,edge)
+    for (const c of sheets) {
       const l = document.createElement("canvas"); l.width = tw; l.height = th;
       const g = l.getContext("2d")!; g.translate(tw, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
       this.baseR.push(c); this.baseL.push(l);
@@ -151,8 +159,6 @@ export class Book3D {
     this.endp = document.createElement("canvas"); this.endp.width = tw; this.endp.height = th;
     { const g = this.endp.getContext("2d")!; g.drawImage(this.baseR[0], 0, 0); g.globalCompositeOperation = "multiply"; g.fillStyle = "rgb(232,222,205)"; g.fillRect(0, 0, tw, th); }
     lg("cover");
-    const leatherBase:RGB = arch.worldIdx===2 ? [75,21,23] : ([[67,39,23],[63,44,23],[],[83,24,14],[14,25,54]][arch.worldIdx] as RGB);
-    const leather = makeLeatherPBR(leatherBase, arch.worldIdx + 5, 512); this.pbrs.push(leather);
     for(const tex of [leather.map,leather.normalMap,leather.roughnessMap]) {
       tex.repeat.set(3.17,4.31);
       
@@ -162,7 +168,7 @@ export class Book3D {
     if(my!==this.loadTok)return
     if(failure)throw failure.error
     lg("leather");
-    this.build(leather);
+    this.build(leather,edge);
     lg("build");
     this.refresh(true);
     lg("refresh");
@@ -181,7 +187,7 @@ export class Book3D {
 
   private std(o: THREE.MeshStandardMaterialParameters) { return new THREE.MeshStandardMaterial(o); }
 
-  private build(leather: PBR) {
+  private build(leather: PBR,edge:PBR) {
     const { Wp, Hp, cT, m } = BK, T = this.Ttot, zc = T / 2;
     const arch = this.arch, metal = new THREE.Color(arch.cover.metal);
     const royal=true;
@@ -196,7 +202,7 @@ export class Book3D {
       this.fibreCanvas = fib;
     }
     this.fibreNormal = new THREE.CanvasTexture(fib); this.fibreNormal.wrapS = this.fibreNormal.wrapT = THREE.RepeatWrapping; this.fibreNormal.repeat.set(3, 4);
-    const edge = makePageEdge(this.paper, arch.worldIdx + 3, !!arch.cover.burn); this.pbrs.push(edge);
+
     this.edgeMat = this.std({ map: edge.map, normalMap: edge.normalMap, roughnessMap: edge.roughnessMap, roughness: 1 });
     this.leatherMat = this.std({ map: leather.map, normalMap: leather.normalMap, roughnessMap: leather.roughnessMap, roughness: 1, color: "#ffffff" });
     this.leatherMat.normalScale.set(1.2, 1.2);

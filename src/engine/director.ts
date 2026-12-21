@@ -92,7 +92,7 @@ export class Director {
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
     this.hinge?.stop();
-    this.stage.dispose();audio.cancelSequence();audio.stopAmbience();
+    this.book.stock.dispose();this.stage.dispose();audio.cancelSequence();audio.stopAmbience();
   }
   private onResize = () => {
     if (this.phase === "idle") {
@@ -185,10 +185,28 @@ export class Director {
     try{return item.getBoundingClientRect()}finally{style.transform=prior}
   }
   private movement?:Animation
+  // A cold selection gives compositor feedback immediately. Keep the last
+  // approved 3-D rig visible while the worker prepares the actual next one.
+  signalSelection(direction:number,reduced:boolean){
+    if(reduced)return
+    const node=this.glCanvas
+    const current=getComputedStyle(node).transform
+    this.movement?.cancel()
+    this.movement=node.animate([{transform:current},{transform:'translateX('+(-Math.sign(direction)*Math.min(36,innerWidth*.04))+'px)'}],
+      {duration:240,easing:'ease-out',fill:'forwards'})
+  }
   async present(i:number,quality:Quality,reduced:boolean,commit:()=>void){
     const slot=document.querySelector<HTMLElement>('[data-selected-chest]')!
     const next=document.querySelector<HTMLElement>('[data-slot="'+i+'"]')!
-    const current=this.deckRect(slot),source=this.deckRect(next.closest('button')!)
+    const source=this.deckRect(next.closest('button')!)
+    const current=this.deckRect(slot)
+    // Reversals may arrive before the old slot has completed its CSS scale.
+    // Use the untransformed centre geometry, never that transient width.
+    const button=slot.closest('button')!
+    const box=getComputedStyle(button)
+    current.width=parseFloat(box.width);current.height=parseFloat(box.height)
+    current.x=(innerWidth-current.width)/2
+    current.y=innerHeight-parseFloat(box.bottom)-current.height
     this.movement?.cancel()
     this.stage.setQuality(quality)
     this.showIdle(current)
@@ -206,7 +224,7 @@ export class Director {
       const a=this.movement=this.glCanvas.animate([
         {transform:'translate('+dx+'px,'+dy+'px) scale('+(source.width/current.width)+')',filter:'brightness(.69) saturate(.62)'},
         {transform:'none',filter:'none'}
-      ],{duration:1150,easing:'cubic-bezier(0.22,0.8,0.2,1)'})
+      ],{duration:640,easing:'cubic-bezier(0.22,0.8,0.2,1)'})
       await a.finished.catch(()=>{})
       if(a!==this.movement)return
     }
@@ -244,7 +262,7 @@ export class Director {
     this.book.group.position.y+=BK.cT*ch.bookSlot.scale.x;
     this.book.group.scale.copy(ch.bookSlot.scale);
     this.book.group.rotation.set(-Math.PI/2,0,0);
-    this.book.t=0;this.book.strap=0;this.book.seal=0;this.book.refresh();
+    this.book.t=0;this.book.setTie(0);this.book.refresh();
     this.glCanvas.style.transition="none";this.glCanvas.style.opacity="1";
     this.root.style.opacity="1";
     st.render();
@@ -292,7 +310,7 @@ export class Director {
     this.light = 0; this.smokeRate = 0; this.closeStage = 0; this.tStop = -1; this.fade = 1;
     this.bk = { rise: 0, fly: 0, open: 0 };
     this.shakeKicks = [[0.95, 1], [1.12, -1]];
-    this.book.reduced=reduced;this.book.strap = 0; this.book.seal = 0; 
+    this.book.reduced=reduced;this.book.setTie(0);
     this.book.t = 0; this.book.start(); this.book.refresh(true);
     this.readDrawn=-1;this.computeReadPose();
     this.applyScene(0);
@@ -313,7 +331,7 @@ export class Director {
     // reduced motion: lid open, document straight to the reader, no shaking
     this.lid = { a: LID_MAX * 0.9, w: 0, state: "open", impacts: 1 };
     this.lockP = 1; this.bk = { rise: 1, fly: 1, open: 0 }; this.fade = 0;
-    this.book.strap = 1; this.book.seal = 1; this.book.t = 1; this.book.refresh(true);
+    this.book.setTie(1); this.book.t = 1; this.book.refresh(true);
     this.worldEl.style.filter = "";
     this.phase = "opening"; this.setState("ARCHIVE_OPENING");
     this.camT = { el: 0.12, dist: this.d0 * 0.9, ty: 0.4, ox: 0, oy: 0, az: 0 };

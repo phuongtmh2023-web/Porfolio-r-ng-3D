@@ -20,10 +20,12 @@ for(const album of Object.values(catalogue)) for(const image of album)for(const 
 const dist=readdirSync(resolve(root,'assets'))
 const file=prefix=>'assets/'+dist.find(f=>f.startsWith(prefix)&&f.endsWith('.js'))
 const worker=read(file('hero.worker-'),'base64')
+const paper=read(file('paper.worker-'),'base64')
 const code=(await build({entryPoints:[resolve(root,file('index-'))],bundle:true,minify:true,format:'esm',write:false,target:'es2022'})).outputFiles[0].text
 const bank=Object.fromEntries(readdirSync(resolve(root,'audio')).filter(f=>f.endsWith('.mp3')).map(f=>[f.slice(0,-4),read('audio/'+f,'base64')]))
 const setup='window.treasureAudio='+JSON.stringify(bank)+';window.treasureSnapshot='+JSON.stringify({books,assets,media}).replaceAll('<','\\u003c')+
- ';window.treasureSnapshot.worker=URL.createObjectURL(new Blob([Uint8Array.from(atob("'+worker+'"),x=>x.charCodeAt(0))],{type:"text/javascript"}));'
+ ';window.treasureSnapshot.worker=URL.createObjectURL(new Blob([Uint8Array.from(atob("'+worker+'"),x=>x.charCodeAt(0))],{type:"text/javascript"}));'+
+ ';window.treasureSnapshot.paperWorker=URL.createObjectURL(new Blob([Uint8Array.from(atob("'+paper+'"),x=>x.charCodeAt(0))],{type:"text/javascript"}));'
 const style=read('assets/'+dist.find(f=>f.endsWith('.css')))
 const html=read('index.html')
  .replace(/<link[^>]*>/g,s=>s.includes('icon')?s:'')

@@ -19,19 +19,19 @@ type Quality = "ultra" | "high" | "balanced" | "mobile" | "performance";
 const SMOKE_VS = /* glsl */ `
 attribute float aSize; attribute float aAlpha; attribute float aRot; attribute float aGlow;
 uniform float uScale;
-varying float vA; varying float vRot; varying float vGlow;
+varying float vA; varying vec2 vRot; varying float vGlow;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = aSize * uScale / max(0.05, -mv.z);
-  vA = aAlpha; vRot = aRot; vGlow = aGlow;
+  vA = aAlpha; vRot = vec2(cos(aRot),sin(aRot)); vGlow = aGlow;
 }`;
 const SMOKE_FS = /* glsl */ `
 uniform sampler2D uTex; uniform vec3 uLit; uniform vec3 uShade; uniform vec3 uGlowCol; uniform float uGlowAmt;
-varying float vA; varying float vRot; varying float vGlow;
+varying float vA; varying vec2 vRot; varying float vGlow;
 void main(){
   vec2 c = gl_PointCoord - 0.5;
-  float cs = cos(vRot), sn = sin(vRot);
+  float cs = vRot.x, sn = vRot.y;
   vec2 uv = vec2(c.x*cs - c.y*sn, c.x*sn + c.y*cs) + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
   vec4 t = texture2D(uTex, uv);
@@ -341,7 +341,7 @@ export class Stage3D {
     this.bodyDepth.reset(this.chest?.body)
     this.canopyDepth.reset()
     this.previousAngle=-1
-    this.configured=undefined;this.shadowPose='';this.warmed=new WeakSet()
+    this.configured=undefined;this.shadowPose=''
     this.pmrem.dispose()
     this.pmrem=new THREE.PMREMGenerator(this.renderer)
   }
@@ -441,7 +441,7 @@ export class Stage3D {
   private readonly anchor=new THREE.Matrix4()
   private readonly inverse=new THREE.Matrix4()
   private shadowPose=''
-  private warmed=new WeakSet<THREE.Object3D>()
+
   private readonly chestBounds=new THREE.Box3(new THREE.Vector3(-.73,-.2,-1.04),new THREE.Vector3(.73,1.26,.59))
   private readonly closedBounds=new THREE.Box3(new THREE.Vector3(-.76,-.2,-.59),new THREE.Vector3(.76,1,.59))
   private readonly hidden:THREE.Object3D[]=[]
@@ -464,9 +464,9 @@ export class Stage3D {
     const off=!this.frustum.intersectsBox(this.chestBounds)
     // Seat heights and scales differ per chest. The Emerald manuscript
     // rests above the old world-space threshold even with the lid shut.
-    const covered=this.warmed.has(c.root)&&c.lidAngle===0 &&
+    const covered=c.lidAngle===0 &&
       b.group.position.y<c.root.position.y+c.lidPivot.position.y-.025
-    this.warmed.add(c.root)
+
     // Cache in the chest's coordinate system when the entire closed chest
     // shakes as one rigid piece. Reproject its depth texture with its pose.
     const socket=covered && (c.root.position.x!==0||c.root.rotation.z!==0)
@@ -474,9 +474,12 @@ export class Stage3D {
       covered?'closed':[b.revision,...b.group.position.toArray(),...b.group.quaternion.toArray(),b.strap].join(','),this.quality].join('/')
     const lamp=c.innerLight.shadow
     const interior=[c.root.uuid,Math.round(c.lidAngle*5),Math.round(Math.min(.78,b.group.position.y)*32)].join('/')
-    if(!lamp.map || (!off && c.innerLight.intensity>0 && this.insidePose!==interior)){
+    // Allocate a valid comparison sampler even with zero light, but omit
+    // all its casters until the bulb is on. No new shader variant on reveal.
+    const dark=c.innerLight.intensity===0
+    if(!lamp.map || (!off && !dark && this.insidePose!==interior)){
       lamp.needsUpdate=true
-      this.insidePose=interior
+      this.insidePose=dark?'':interior
     }
     const sun=this.key.shadow
     sun.autoUpdate=false
@@ -519,12 +522,15 @@ export class Stage3D {
     }
     this.scene.userData.bodyDepth=settled?this.canopyDepth.draw:this.bodyDepth.draw
     this.previousAngle=c.lidAngle
+    const mask=lamp.camera.layers.mask
+    if(dark&&lamp.needsUpdate)lamp.camera.layers.set(31)
     const capture=socket&&sun.needsUpdate
     try{
       this.renderer.render(this.scene,this.camera)
       if(capture)this.anchor.multiplyMatrices(sun.matrix,c.root.matrixWorld)
     }
     finally{
+      lamp.camera.layers.mask=mask
       for(const o of this.hidden)o.visible=true
       this.hidden.length=0
       b.group.visible=bookVisible
