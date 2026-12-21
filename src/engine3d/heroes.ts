@@ -201,8 +201,8 @@ export class PersistentHeroAssetManager{
   if(!e||e.ch!==st.chest||!st.scene.environment||!st.key.shadow.map||!st.renderer.info.render.triangles||st.renderer.getContext().isContextLost())throw Error('Incomplete render')
   // Release the previous hero after the swap on narrow screens. Otherwise
   // two full sets of textures, geometry and the speculative worker compete
-  // with the active Emerald render for memory.
-  if(this.small&&i===1){
+  // with the active chest for memory.
+  if(this.small){
     for(const [k,old] of this.assets)if(k!==i&&old!==this.locked){this.drop(old);this.assets.delete(k)}
     if(!this.job){this.worker?.terminate();this.worker=undefined}
   }
@@ -210,8 +210,8 @@ export class PersistentHeroAssetManager{
   st.canvas.dataset.hero=String(i)
  }
  predict(i:number,direction=1){
-  if((this.small&&i===1)||this.disposed||this.locked||this.state!=='INTERACTION_ENABLED'||typeof OffscreenCanvas==='undefined')return
-  this.pending=[(i+5+direction)%5,...(this.small?[]:[(i+5-direction)%5])].filter(n=>!this.assets.has(n))
+  if(this.small||this.disposed||this.locked||this.state!=='INTERACTION_ENABLED'||typeof OffscreenCanvas==='undefined')return
+  this.pending=[(i+5+direction)%5,(i+5-direction)%5].filter(n=>!this.assets.has(n))
   this.pump()
  }
  private pump(){

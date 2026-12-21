@@ -13,6 +13,33 @@ function partition(g:T.BufferGeometry){
    ranges.push({start,count,box})
  }
  clusters.set(g,ranges)
+ if(!g.groups.length&&n>=24000)g.userData.lampFace=lampFace
+}
+
+// A merged shell wraps around the bulb. Its bounding sphere can touch every
+// face even when most of the index stream cannot project onto that face.
+// Bound static triangles in their own space, leaving a guard at cube seams.
+const lampClip=new T.Matrix4(),lampPlanes=new T.Frustum()
+function lampFace(r:T.WebGLRenderer,cam:T.Camera,mat:T.Material,o:T.Mesh){
+ const g=o.geometry,parts=clusters.get(g)
+ if(!parts||!o.frustumCulled||o.morphTargetInfluences||o instanceof T.SkinnedMesh||
+    o instanceof T.InstancedMesh||(mat as T.MeshDistanceMaterial).displacementMap)return false
+ lampClip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).multiply(o.matrixWorld)
+ lampPlanes.setFromProjectionMatrix(lampClip)
+ for(const plane of lampPlanes.planes)plane.constant+=.0001
+ let start=-1,end=0
+ const emit=()=>{
+   // Match WebGLShadowMap's null scene for shadow-only material state.
+   if(start>=0)r.renderBufferDirect(cam,null!,g,mat,o,{start,count:end-start,materialIndex:0})
+ }
+ for(const part of parts){
+   if(!lampPlanes.intersectsBox(part.box))continue
+   // Bridge short gaps to keep the number of calls low. Never drop a hit.
+   if(start<0||part.start-end>9216){emit();start=part.start}
+   end=part.start+part.count
+ }
+ emit()
+ return true
 }
 const warmStones=new WeakSet<T.Mesh>()
 const local=new T.Frustum(),clip=new T.Matrix4()

@@ -228,11 +228,11 @@ const ships:Point[][]=[
 // fallback, fractional CSS pixels and a margin for pitch and spray.
 const framing=[[50,0],[67,11.6],[70.9,16.5],[50,0],[50,0]]
 function visibleSpan(i:number,w:number,h:number){
-  if(!w||!h)return [0,1280]
+  if(!w||!h)return [0,1280,0,1280]
   const span=min(1280,w*720/h),excess=1280-span
   const [percent,vw]=framing[i]
   const left=max(excess*.5,excess*percent/100-innerWidth*vw*.01*720/h)
-  return [max(0,Math.floor(excess*.5)-32),min(1280,Math.ceil(left+span)+32)]
+  return [max(0,Math.floor(left)-32),min(1280,Math.ceil(left+span)+32),left,span]
 }
 
 // The optional source supplies tiny masked refractions and ship motion on
@@ -293,14 +293,14 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       if(y>=720)break
       // Both boundaries sample the same travelling swell as neighbouring
       // strips. Stretch to the next boundary rather than leaving a moving seam.
-      const slope=(v:number)=>storm*(1.02*heave+(.32+v)*2.26*sin(23*v-2.48*t)+.36*cos(74*v+3.9*t))
+      const slope=(v:number)=>storm*(1.02*heave+(.32+v)*2.54*sin(21*v-1.68*t)+.49*cos(57*v-2.67*t))
       const dx=storm*(.36+z)*(4.8*sin(32*z-2.4*t)+2.9*sin(15*z+1.5*t)+.8*cos(75*z+4*t))
       const dy=slope(z),end=slope(next)
       const sy=max(0,y-1),height=min(720,bottom+1)-sy
       if(height>0&&sy<675){
         g.drawImage(sea,x0,sy,1280-x0,height,x0+dx,sy+dy,1280-x0,max(.5,height+end-dy+.18))
-        if(dx<12)g.drawImage(sea,1275,sy,5,height,1279+dx,sy+dy,15-dx,max(.5,height+end-dy+.18))
-        if(!x0)g.drawImage(sea,0,sy,4,height,-14,sy+dy,15+dx,max(.5,height+end-dy+.18))
+        if(right>=1250&&dx<12)g.drawImage(sea,1275,sy,5,height,1279+dx,sy+dy,15-dx,max(.5,height+end-dy+.18))
+        if(left<=30&&!x0)g.drawImage(sea,0,sy,4,height,-14,sy+dy,15+dx,max(.5,height+end-dy+.18))
       }
     }
   }
@@ -314,7 +314,8 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     const swell=sin(21*z+.026*u-1.68*t),cross=sin(57*z-.074*u-2.67*t)
     const ripple=cos(157*z+.136*u-4.64*t+drift*.11)
     const slope=.54*swell+.35*cross+.24*ripple
-    const width=(1+z*4.8)*(1+2.9*n(j+980))
+    // Flecks narrow on a steep face and spread at grazing incidence.
+    const width=(1+z*4.8)*(1+2.9*n(j+980))*(1+.22*cos(21*z+.026*u-1.68*t))
     const y=horizon+f*267+(slope*4.8+heave+roll*u)*storm*(.3+z)
     const xx=x+2.4*swell+1.83*cross+.95*wind+1.6*sin(9*z+drift*.67)
     const spread=36+85*z+13*cross
@@ -323,11 +324,11 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     const thunder=flash>0?flash*.58*exp(-(((xx-995)/(spread+32))**2)):0
     const spec=moonlight+torch+thunder
     const crest=clamp((slope-.44)*2.8)
-    const albedo=spec*.37+.16*storm
-    if(slope<0)line(xx,y,xx+width,y-.8*ripple,.84+z*1.3,'#061523',-.33*slope)
+    const albedo=spec*.43+.19*storm
+    if(slope<0)line(xx,y,xx+width,y-.8*ripple,.84+z*1.3,'#061523',-.39*slope)
     else{
       line(xx,y,xx+width,y+.9*ripple,.45+.91*z,i===4&&xx>700?'#f1ce99':water,albedo*(.41+.71*slope))
-      if(crest>.02)line(xx+width*.32,y-.45,xx+width*1.1,y-.2+.73*ripple,.75,'#e0edef',crest*(.28+spec*.43))
+      if(crest>.02)line(xx+width*.32,y-.45,xx+width*1.1,y-.2+.73*ripple,.75,'#e0edef',crest*(.35+spec*.46))
     }
   }
   // Broken, short whitecaps form at the crest, then dissolve behind it.
@@ -339,18 +340,29 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     const deep=.11+.61*n(j+240)+age*.085
     const x=x0+n(526+j)*(1280-x0)+wind*age*13
     if(!visible(x,40))continue
-    const wave=deep*27+x*.013-2.28*t
-    const energy=max(0,sin(wave)*.8+.24*cos(1.39*t+j))
-    if(energy<.06)continue
-    const y=horizon+267*deep*deep+storm*(heave+3*sin(wave))
-    const size=6+deep*(21+43*n(j+31))
-    const opacity=sin(PI*age)*energy*(.18+.33*storm)
-    g.beginPath();g.moveTo(x-size*.56,y+2*deep)
-    g.quadraticCurveTo(x,y-3.7*deep,x+size*.54,y+1.4*deep)
+    // Use the same long swell and crossing chop as the reflections. Foam
+    // peaks on the rising face, drifts downwind and trails into the trough.
+    const u=(x-640)/(1+deep*1.54)
+    const wave=21*deep+.026*u-1.68*t,cross=57*deep-.074*u-2.67*t
+    const slope=.54*sin(wave)+.35*sin(cross)
+    const energy=clamp((.63*sin(wave+.45)+.28*sin(cross+.7)+.1)*1.5)
+    if(energy<.045)continue
+    const y=horizon+267*deep*deep+storm*(slope*4.8+heave+roll*u)*(.3+deep)
+    const size=(6+deep*(21+43*n(j+31)))*(.77+.39*age)
+    const opacity=sin(PI*age)*energy*(.23+.38*storm)
+    const centre=x+2.4*sin(wave)+1.83*sin(cross)+wind
+    const tilt=deep*(2.1*cos(wave)-1.35*cos(cross))
+    g.beginPath()
+    for(let k=0;k<8;k++){
+      const f=k/7-.5,X=centre+size*f
+      const Y=y+tilt*f+deep*(7*f*f-.92+.6*sin(k*2.4+cross))
+      if(k===0)g.moveTo(X,Y);else g.lineTo(X,Y)
+    }
     g.strokeStyle=water;g.globalAlpha=opacity;g.lineWidth=.44+1.13*deep;g.stroke()
     for(let k=0;k<5;k++){
-      const u=n(j*13+k)-.5,X=x+size*u,Y=y+deep*(u*u*12-1.1)+sin(k+t*3)*.45
-      line(X,Y,X+size*.107,Y-.45,.5+deep*.51,water,opacity*.87)
+      const f=n(j*13+k)-.5,lag=.3+age*n(903+j*7+k)
+      const X=centre+size*f+wind*lag*2,Y=y+tilt*f+deep*(f*f*8+lag*6)+sin(k+t*3)*.45
+      line(X,Y,X+size*(.06+.11*lag),Y+tilt*.09,.5+deep*.51,water,opacity*(1-.55*lag))
     }
   }
   g.restore()
@@ -755,13 +767,22 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     // The reference plate is 1280px wide. Keep the sharper static image
     // underneath and spend the background budget on temporal resolution.
     const cap=quality==='ultra'?120:quality==='high'?100:detailed?84:72
-    let left=0,right=1280
+    let left=0,right=1280,fullWidth=16,offset=0
     const resize=()=>{
       const w=c.clientWidth,h=c.clientHeight
       const width=Math.max(w,h*16/9)
-      ;[left,right]=visibleSpan(index,w,h)
+      const [lo,hi,start,span]=visibleSpan(index,w,h)
+      left=lo;right=hi
       const size=min(cap,max(60,Math.ceil(width*(window.devicePixelRatio||1)/16)))
-      if(c.width!==size*16){c.width=size*16;c.height=size*9}
+      // Size just the visible part of the ocean on a tall screen. Preserve the
+      // plate's CSS cover origin and texel density, including fractional offsets.
+      fullWidth=size*16
+      const clipped=span<1180
+      const widthPx=clipped?Math.ceil(fullWidth*span/1280)+4:fullWidth
+      offset=clipped?start*fullWidth/1280-(widthPx-fullWidth*span/1280)*.5:0
+      c.style.objectPosition=clipped?'50% 60%':objectPosition
+      if(c.width!==widthPx)c.width=widthPx
+      if(c.height!==size*9)c.height=size*9
     }
     let handle=0,last=-1000,slowFrames=0,lastTick=0,spareFrames=0
     let fps=reading?24:highFrameRate?60:detailed?30:24
@@ -776,7 +797,7 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
         const time=stop?previous.current:now*.001
         previous.current=time
         const paintStart=performance.now()
-        g.setTransform(c.width/500,0,0,c.width/500,0,0)
+        g.setTransform(fullWidth/500,0,0,fullWidth/500,-offset,0)
         motion(g,index,time,localSource?undefined:im,detailed,left,right)
         if(highFrameRate&&!stop){
           const cost=performance.now()-paintStart

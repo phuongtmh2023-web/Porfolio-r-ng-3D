@@ -13,16 +13,16 @@ export class BodyDepth {
  private dynamic={mask:1,omit:this.matrices}
  private light:T.DirectionalLight
  private renderer:T.WebGLRenderer
- constructor(r:T.WebGLRenderer,light:T.DirectionalLight){
-   this.renderer=r;this.light=light;this.layers.set(2)
+ constructor(r:T.WebGLRenderer,light:T.DirectionalLight,private layer=2){
+   this.renderer=r;this.light=light;this.layers.set(layer)
  }
- reset(root?:T.Object3D){
+ reset(root?:T.Object3D,lid?:T.Object3D){
    this.target?.dispose();this.target=undefined;this.source=undefined
    this.matrices.clear()
-   root?.traverseVisible(o=>{
+   for(const group of [root,lid])group?.traverseVisible(o=>{
      if(o instanceof T.Mesh&&o.castShadow&&!(o instanceof T.SkinnedMesh)&&!(o instanceof T.InstancedMesh)&&
        !o.morphTargetInfluences&&o.geometry.attributes.position.count>=12000){
-       o.layers.enable(2)
+       o.layers.enable(this.layer)
        this.matrices.set(o,new Float32Array(16))
      }
    })

@@ -201,6 +201,8 @@ export class Stage3D {
   private envCache = new Map<number, THREE.Texture>();
   private pmrem: THREE.PMREMGenerator;
   private readonly bodyDepth:BodyDepth
+  private readonly canopyDepth:BodyDepth
+  private previousAngle=-1
   private readonly prepass:ReturnType<typeof occlusionPass>;
   quality: Quality = "high";
   world = 0;
@@ -214,6 +216,7 @@ export class Stage3D {
     // A zero-intensity lamp must not require either a second material
     // program or the cubemap lookup on every fragment.
     this.bodyDepth=new BodyDepth(this.renderer,this.key)
+    this.canopyDepth=new BodyDepth(this.renderer,this.key,3)
     this.scene.userData.bodyDepth=this.bodyDepth.draw
     this.prepass=occlusionPass(this.renderer)
     this.scene.userData.occlusion=this.prepass
@@ -336,6 +339,8 @@ export class Stage3D {
   restoreContext(){
     this.envCache.forEach(t=>t.dispose());this.envCache.clear()
     this.bodyDepth.reset(this.chest?.body)
+    this.canopyDepth.reset()
+    this.previousAngle=-1
     this.configured=undefined;this.shadowPose='';this.warmed=new WeakSet()
     this.pmrem.dispose()
     this.pmrem=new THREE.PMREMGenerator(this.renderer)
@@ -347,6 +352,8 @@ export class Stage3D {
       if(this.chest)this.scene.remove(this.chest.root)
       this.chest=next
       this.bodyDepth.reset(next.body)
+      this.canopyDepth.reset()
+      this.previousAngle=-1
       this.scene.userData.refractionTile=refractionTile;prepareGems(next.root)
       this.configureInterior(next)
       next.innerLight.visible=true;next.innerLight.shadow.autoUpdate=false
@@ -492,6 +499,16 @@ export class Stage3D {
       this.ground.visible=false
       for(const o of c.root.children)if(o!==c.innerLight&&o.visible){this.hidden.push(o);o.visible=false}
     }
+    // Once the Emerald canopy stops, its roots and leaves cast the same
+    // sun shadow throughout the book lift. Keep the manuscript dynamic.
+    // BodyDepth verifies every caster matrix and the projection on reuse.
+    const settled=c.worldIdx===1&&!off&&c.lidAngle>1.7&&c.lidAngle===this.previousAngle&&
+      c.root.position.x===0&&c.root.rotation.z===0
+    if(settled&&this.scene.userData.bodyDepth!==this.canopyDepth.draw){
+      this.canopyDepth.reset(c.body,c.lidPivot)
+    }
+    this.scene.userData.bodyDepth=settled?this.canopyDepth.draw:this.bodyDepth.draw
+    this.previousAngle=c.lidAngle
     const capture=socket&&sun.needsUpdate
     try{
       this.renderer.render(this.scene,this.camera)
@@ -507,7 +524,7 @@ export class Stage3D {
   }
 
   dispose() {
-    this.bodyDepth.reset()
+    this.bodyDepth.reset();this.canopyDepth.reset()
     this.prepass.dispose()
     this.envCache.forEach(t=>t.dispose());this.pmrem.dispose();this.optics.dispose();this.renderer.dispose();
     this.heroes.dispose()

@@ -241,7 +241,14 @@ export function makeMetal(kind: MetalKind, seed = 1, size = 512, tint?: RGB, ant
         img.data[i+2]=b*wash-ox*27
         h[k]=hammer*.47+fine*.121+scale*.26-.27*pit
       }
-      rough[k] = clamp(M.rough + pat * 0.3 + (1 - wear) * 0.12 + (fine - 0.5) * 0.08 - wear * 0.14);
+      // Hammer valleys retain dark oxide. Rubbed crests catch a tighter
+      // highlight. Bake the same relief into all three maps once per alloy.
+      const pit=sstep(.52,.86,.58*(1-hammer)+.42*fine)*(.3+.7*pat)*(1-wear)
+      const polish=sstep(.53,.81,hammer)*wear
+      const value=1-.24*pit+.09*polish
+      for(let c=0;c<3;c++)img.data[i+c]*=value
+      h[k]-=.13*pit
+      rough[k] = clamp(M.rough + pat * 0.3 + (1 - wear) * 0.12 + (fine - 0.5) * 0.08 - wear * 0.14+.16*pit-.07*polish);
     }
   }
   for (let i = 0; i < 120; i++) { // micro scratches

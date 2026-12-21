@@ -72,6 +72,11 @@ export default defineConfig({
       if(!code.includes(original)||!code.includes(release))throw Error('Review the Three.js element buffer binding')
       code=code.replace(original,'let index = group===null&&geometry.userData.facing ? geometry.userData.facing.select(camera,material,object) : geometry.index;')
        .replace(release,release+'const v=geometry.userData.facing;if(v?.eye)attributes.remove(v.eye);if(v?.sun)attributes.remove(v.sun);if(v?.raised)attributes.remove(v.raised);if(v?.raisedSun)attributes.remove(v.raisedSun);')
+      // A point shadow has six separate frusta. Let dense rigid casters
+      // submit only the index spans that intersect the current cube face.
+      const lampDraw='renderer.renderBufferDirect( shadowCamera, null, geometry, depthMaterial, object, null );'
+      if(!code.includes(lampDraw))throw Error('Review cube shadow rendering for this Three.js version')
+      code=code.replace(lampDraw,'if(!light.isPointLight||!geometry.userData.lampFace?.(renderer,shadowCamera,depthMaterial,object)) '+lampDraw)
       const opaque='if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );'
       if(!code.includes(opaque))throw Error('Review opaque pass for this Three.js version')
       code=code.replace(opaque,'scene.userData.occlusion?.draw(opaqueObjects,scene,camera);'+opaque)
