@@ -64,7 +64,7 @@ const edge:Pt[][]=[
  [[0,458],[326,426],[331,402],[376,402],[382,428],[535,444],[570,464],[645,486],[700,500],[749,501],[827,490],[840,477],[1169,518],[1280,533]],
  [[0,0],[155,0],[170,220],[194,361],[275,381],[288,368],[311,368],[319,411],[343,482],[405,517],[481,547],[533,486],[539,441],[581,437],[589,465],[737,484],[760,477],[790,483],[1104,525],[1126,522],[1195,528],[1224,550],[1280,562]]
 ]
-const regions=new WeakMap<HTMLImageElement,{mask:Path2D,far:HTMLCanvasElement}>()
+const regions=new WeakMap<HTMLImageElement,{mask:Path2D,far:CanvasImageSource}>()
 function coastline(image:HTMLImageElement,i:number){
   const path=new Path2D(),ridge=edge[i]
   path.moveTo(0,0)
@@ -100,8 +100,14 @@ function coastline(image:HTMLImageElement,i:number){
     }
   }
   g.putImageData(px,0,0)
-  const result={mask:path,far}
-  regions.set(image,result);return result
+  const result:{mask:Path2D,far:CanvasImageSource}={mask:path,far}
+  regions.set(image,result)
+  // The distant coast moves on every deck frame, but its pixels never change.
+  // Promote the CPU-readable construction canvas to an ImageBitmap exactly once.
+  if(typeof createImageBitmap==='function'){
+    void createImageBitmap(far).then(bitmap=>{result.far=bitmap}).catch(()=>{})
+  }
+  return result
 }
 export function distantFrame(g:CanvasRenderingContext2D,plate:HTMLImageElement|null,i:number,t:number){
   const wave=swell(t),a=energy[i]

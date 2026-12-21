@@ -28,7 +28,7 @@ Sau bước build, chạy lệnh sau.
 npm run offline
 ```
 
-Mở `dist/Tran-Minh-Phuong-V24.6.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
+Mở `dist/Tran-Minh-Phuong-V24.7.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
 
 ## Kiểm thử
 

@@ -97,7 +97,11 @@ function mask(i:number){
 // Build a water-only texture once per plate. Extend valid ocean pixels into
 // the occluded margin by reflection. A travelling wave can
 // now sample behind a post without ever sampling its timber or rigging.
-const oceanCache=new WeakMap<HTMLImageElement,HTMLCanvasElement>()
+// The reflected sea is immutable after construction. The first draw may use
+// the software canvas while Chrome uploads a GPU-friendly ImageBitmap once;
+// subsequent wave strips sample that same unscaled, pixel-identical plate.
+// Do not lower the source resolution or resample the water in the animation.
+const oceanCache=new WeakMap<HTMLImageElement,CanvasImageSource>()
 function ocean(plate:HTMLImageElement,i:number){
   const prior=oceanCache.get(plate)
   if(prior)return prior
@@ -140,6 +144,12 @@ function ocean(plate:HTMLImageElement,i:number){
   for(let x=0;x<w;x++)extend(x,h,w,34)
   for(let y=0;y<h;y++)extend(y*w,w,1,11)
   ctx.putImageData(frame,0,start);oceanCache.set(plate,layer)
+  if(typeof createImageBitmap==='function'){
+    void createImageBitmap(layer).then(bitmap=>{
+      if(oceanCache.get(plate)===layer)oceanCache.set(plate,bitmap)
+      else bitmap.close()
+    }).catch(()=>{/* Retain the original exact-resolution canvas. */})
+  }
   return layer
 }
 function visibleWater(i:number,horizon:number,x0:number){
@@ -284,6 +294,9 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
   if(source){
     const sea=ocean(source,i)
     const bands=detailed?78:52
+    // Reuse the long-wave phase at both ends of each strip, so the swell
+    // cannot tear at segment boundaries while the boat pitches.
+    const slope=(v:number)=>storm*(1.02*heave+(.32+v)*2.54*sin(21*v-1.68*t)+.49*cos(57*v-2.67*t))
     g.globalAlpha=1
     // Cover the top boundary on a trough, including the outer apertures.
     g.drawImage(sea,0,horizon-18,1280,24,0,horizon-18,1280,24)
@@ -293,7 +306,6 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       if(y>=720)break
       // Both boundaries sample the same travelling swell as neighbouring
       // strips. Stretch to the next boundary rather than leaving a moving seam.
-      const slope=(v:number)=>storm*(1.02*heave+(.32+v)*2.54*sin(21*v-1.68*t)+.49*cos(57*v-2.67*t))
       const dx=storm*(.36+z)*(4.8*sin(32*z-2.4*t)+2.9*sin(15*z+1.5*t)+.8*cos(75*z+4*t))
       const dy=slope(z),end=slope(next)
       const sy=max(0,y-1),height=min(720,bottom+1)-sy

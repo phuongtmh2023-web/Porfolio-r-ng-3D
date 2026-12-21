@@ -446,6 +446,13 @@ export class Stage3D {
   private readonly closedBounds=new THREE.Box3(new THREE.Vector3(-.76,-.2,-.59),new THREE.Vector3(.76,1,.59))
   private readonly hidden:THREE.Object3D[]=[]
   private insidePose=''
+  // Book geometry is deformable: Box3.setFromObject traversed every page,
+  // embossing and rope mesh on each 2048px shadow update. A conservative box
+  // in manuscript coordinates is stable across all page and tie animations.
+  // Keep the *shadow atlas resolution* unchanged and update the group matrix
+  // (not the hundreds of descendants) before projecting the bound.
+  private readonly manuscriptBounds=new THREE.Box3(
+    new THREE.Vector3(-.67,-.48,-.48),new THREE.Vector3(.67,.48,.48))
   private box=new THREE.Box3()
   private matrix=new THREE.Matrix4()
   private frustum=new THREE.Frustum()
@@ -479,9 +486,12 @@ export class Stage3D {
     if(sun.map&&sun.needsUpdate){
       sun.map.scissorTest=true
       {
-        if(off)this.box.setFromObject(b.group)
-        else if(covered)this.box.copy(this.closedBounds)
-        else this.box.setFromObject(b.group).union(this.chestBounds)
+        if(covered)this.box.copy(this.closedBounds)
+        else{
+          b.group.updateWorldMatrix(true,false)
+          this.box.copy(this.manuscriptBounds).applyMatrix4(b.group.matrixWorld)
+          if(!off)this.box.union(this.chestBounds)
+        }
         const a=this.box.applyMatrix4(sun.matrix), n=sun.map.width
         const x=Math.max(0,Math.floor(n*a.min.x)-16),y=Math.max(0,Math.floor(n*a.min.y)-16)
         sun.map.scissor.set(x,y,Math.max(1,Math.ceil(n*a.max.x)-x+16),Math.max(1,Math.ceil(n*a.max.y)-y+16))
