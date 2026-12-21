@@ -1,0 +1,46 @@
+name: Living world Chrome comparison
+on:
+  push:
+    branches: [v25.0-living-world]
+permissions:
+  contents: read
+jobs:
+  paired:
+    if: contains(github.event.head_commit.message, '[world-qa]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        world: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6be7223acd0184b58af56904af81acb3e840f37e
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare on the same Chrome installation and runner
+        env:
+          WORLD: ${{ matrix.world }}
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          for version in before after
+          do
+            (cd "$version" && npm ci && npm run build)
+            node after/tests/browser-qa.cjs "$version" "$WORLD" "$version"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-${{ matrix.world }}-evidence
+          path: inspection/
+          retention-days: 7
