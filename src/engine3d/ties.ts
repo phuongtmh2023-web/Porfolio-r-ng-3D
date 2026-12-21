@@ -70,6 +70,9 @@ class Weave {
   private section:Float32Array
   private stride=0
   private pos:T.BufferAttribute
+  private readonly tangent=new V()
+  private readonly normal=new V(0,1,0)
+  private readonly side=new V()
   constructor(readonly n:number,id:number,seed:number,p:T.Group,m:T.MeshStandardMaterial){
     this.path=Array.from({length:n+1},()=>new V())
     const index:number[]=[],local:number[]=[],colors:number[]=[]
@@ -99,7 +102,7 @@ class Weave {
   }
   bend(){
     const S=this.section,P=this.pos,n=this.n,points=this.path
-    const t=new V(),u=new V(0,1,0),v=new V()
+    const t=this.tangent,u=this.normal.set(0,1,0),v=this.side
     for(let i=0;i<=n;i++){
       const c=points[i]
       t.subVectors(points[Math.min(n,i+1)],points[Math.max(0,i-1)]).normalize()
@@ -113,7 +116,9 @@ class Weave {
     }
     P.needsUpdate=true
     this.geo.computeVertexNormals()
-    this.geo.computeBoundingSphere()
+    // Rope meshes are deliberately never frustum-culled. Rebuilding their
+    // moving sphere after every normal pass wastes CPU and is not consumed.
+    // Shadow casting, material and knot/binding movement remain unchanged.
   }
 }
 

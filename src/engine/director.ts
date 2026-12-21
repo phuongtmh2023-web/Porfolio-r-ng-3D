@@ -579,7 +579,7 @@ export class Director {
     }
     this.hinge?.update(this.lid.w);
     // handles: pendulums driven by body acceleration
-    const steps = Math.min(40, Math.max(1, Math.round(dt / (1 / 240)))), hh = dt / steps;
+    const steps=n,hh=h;
     this.hand.forEach((p, k) => {
       p.cd -= dt;
       for (let i = 0; i < steps; i++) {
