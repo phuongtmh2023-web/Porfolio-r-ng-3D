@@ -1,3 +1,4 @@
+import {releaseSea} from './engine3d/tide'
 import {language} from './portfolio/locale'
 import {menus,intro} from './portfolio/content'
 import {ARCHIVES} from './content/archives'
@@ -151,7 +152,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
     dirRef.current = d;
     setDir(d);
     if(location.hostname==="127.0.0.1")(window as unknown as { __lt: Director }).__lt = d; // handy for QA
-    return () => { d.destroy(); dirRef.current = null; };
+    return () => { releaseSea();d.destroy(); dirRef.current = null; };
   }, []);
 
   const [target,requestWorld]=useState(route.mode==='book'?route.world:0)

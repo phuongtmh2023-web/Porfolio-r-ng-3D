@@ -1,3 +1,4 @@
+import {frame as nextFrame,cancel as cancelFrame} from './clock'
 import {weatherAccent,respond,reflected,resetResponse} from './response'
 /**
  * V18 · CINEMATIC DIRECTOR (real 3-D)
@@ -89,7 +90,7 @@ export class Director {
     window.addEventListener("resize", this.onResize);
   }
   destroy() {
-    cancelAnimationFrame(this.raf);
+    cancelFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
     this.hinge?.stop();
     this.book.stock.dispose();this.stage.dispose();audio.cancelSequence();audio.stopAmbience();
@@ -234,7 +235,7 @@ export class Director {
   }
   suspend(){
     this.movement?.cancel()
-    if(this.phase!=="idle"){cancelAnimationFrame(this.raf);audio.cancelSequence();this.stage.optics.reset(true);this.book.stop();this.phase="idle";this.cb.cinematic(false)}
+    if(this.phase!=="idle"){cancelFrame(this.raf);audio.cancelSequence();this.stage.optics.reset(true);this.book.stop();this.phase="idle";this.cb.cinematic(false)}
     this.invalidate();this.heroIdle=false;this.root.style.display='none'
     this.heroes.state='LOST'
   }
@@ -322,9 +323,9 @@ export class Director {
     this.worldEl.style.filter = "";
     this.last = performance.now();
     this.emit("CHEST_CLICKED");
-    cancelAnimationFrame(this.raf);
+    cancelFrame(this.raf);
     if (reduced) { this.runReduced(); return; }
-    this.raf = requestAnimationFrame(this.loop);
+    this.raf = nextFrame(this.loop);
   }
 
   private runReduced() {
@@ -337,7 +338,7 @@ export class Director {
     this.camT = { el: 0.12, dist: this.d0 * 0.9, ty: 0.4, ox: 0, oy: 0, az: 0 };
     this.stage.cam = { az: 0, el: 0.12, dist: this.d0 * 0.9, tx: 0, ty: 0.4, tz: 0, ox: 0, oy: 0 };
     window.setTimeout(() => this.emit("ARCHIVE_READY"), 300);
-    this.raf = requestAnimationFrame(this.loop);
+    this.raf = nextFrame(this.loop);
   }
 
   skip() {
@@ -367,15 +368,15 @@ export class Director {
     this.stage.optics.reset();this.stage.optics.active=false;this.glCanvas.style.pointerEvents = "none";
     this.setState("ARCHIVE_CLOSING");audio.duckAmbience(.36,.55);
     this.smokeRate = 0;
-    cancelAnimationFrame(this.raf);
+    cancelFrame(this.raf);
     this.last = performance.now();
-    this.raf = requestAnimationFrame(this.loop);
+    this.raf = nextFrame(this.loop);
   }
 
   /* ───────────── main loop ───────────── */
   private readDrawn=-1
   private loop = (now: number) => {
-    this.raf = requestAnimationFrame(this.loop);
+    this.raf = nextFrame(this.loop);
     const dt = Math.max(0,Math.min(.065,(now-this.last)/1000));
     this.last = now;
     if (this.phase === "opening"&&!this.reduced) this.tickOpening(dt * this.speed);
@@ -528,7 +529,7 @@ export class Director {
   }
 
   private finishClose() {
-    cancelAnimationFrame(this.raf);
+    cancelFrame(this.raf);
     this.phase = "idle";this.bk={fly:0,rise:0,open:0};this.smokeRate=0;this.smokeAcc=0;
     this.hinge?.stop(); this.hinge = null;
     this.stage.optics.reset(true);this.book.stop();

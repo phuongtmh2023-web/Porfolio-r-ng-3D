@@ -1,3 +1,4 @@
+import {frame as nextFrame,cancel as cancelFrame} from '../engine/clock'
 import {useEffect,useState} from 'react'
 import type {Director} from '../engine/director'
 type Q='ultra'|'high'|'balanced'|'performance'|'mobile'
@@ -8,7 +9,7 @@ export function Debug({dir,profile,visible,adjust}:{dir:Director,profile:Q|'auto
    let trend=0,last=performance.now(),start=last,prev=dir.phase,frames:number[]=[],timer=0
    let planned:Q|undefined,cool=0
    const sample=(now:number)=>{
-     timer=requestAnimationFrame(sample)
+     timer=nextFrame(sample)
      const dt=now-last
      last=now
      if(document.hidden||previousChanged()){start=now;frames=[];return}
@@ -28,7 +29,7 @@ export function Debug({dir,profile,visible,adjust}:{dir:Director,profile:Q|'auto
      frames=[];start=now
    }
    function previousChanged(){const p=prev;prev=dir.phase;return p!==prev}
-   timer=requestAnimationFrame(sample);return ()=>cancelAnimationFrame(timer)
+   timer=nextFrame(sample);return ()=>cancelFrame(timer)
  },[dir,profile,visible,adjust])
  return visible?<output className="debug">{stats||'Đang đo…'}</output>:null
 }

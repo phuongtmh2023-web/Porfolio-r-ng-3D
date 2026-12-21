@@ -1,20 +1,13 @@
+import {frame as nextFrame,cancel as cancelFrame} from './clock'
 // Distances are in the same 1280 × 720 space as the five world plates.
 // The vessel follows long swells and lags shorter chop. Waves of different
 // periods excite roll and heave at different phases.
 import {useEffect,useRef, type RefObject} from 'react'
-const energy=[1,.84,.80,1.16,.68]
-const {sin,cos,min,max}=Math
-export function swell(t:number){
-  const a=1.31*t+.17*sin(.31*t),b=1.87*t+1.9,c=2.68*t+.75
-  return {
-    rise:sin(a)+.32*sin(b)+.12*sin(c),
-    bank:.76*cos(a-.55)+.34*sin(b+.58)+.17*sin(.84*t),
-    surge:.73*cos(a)+.38*sin(.79*t)
-  }
-}
+import {ocean} from './ocean'
+const {min,max}=Math
 type Ref=RefObject<HTMLDivElement|null>
 export function useDeckMotion(world:Ref,cinematic:Ref,i:number,reduced:boolean,director:RefObject<{readonly bookLift:number}|null>){
-  const state=useRef({amount:0,energy:energy[i],last:0})
+  const state=useRef({amount:0,last:0})
   useEffect(()=>{
     const deck=world.current,rig=cinematic.current
     if(!deck||!rig)return
@@ -31,25 +24,24 @@ export function useDeckMotion(world:Ref,cinematic:Ref,i:number,reduced:boolean,d
       if(document.hidden)return
       const dt=min(.08,max(0,(now-s.last)*.001))
       s.last=now
-      s.energy+=(energy[i]-s.energy)*(1-Math.exp(-dt*2.7))
       s.amount+=(1-s.amount)*(1-Math.exp(-dt*1.9))
-      const h=swell(now*.001),a=s.amount*s.energy
+      const h=ocean.advance(i,now).hull,a=s.amount
       // A single rigid transform keeps the 3D chest, deck and shadows in
       // contact. No camera motion on HUD, reader or page hit targets.
-      const x=4.5*k*a*h.surge,y=12.75*k*a*h.rise
-      const angle=.94*a*h.bank*bankScale
+      const x=4.2*k*a*h.surge,y=k*a*(10.5*h.rise+2.8*h.pitch)
+      const angle=.78*a*h.bank*bankScale
       const pose=(weight:number)=>'translate3d('+(x*weight).toFixed(3)+'px,'+(y*weight).toFixed(3)+'px,0) rotate('+(angle*weight).toFixed(4)+'deg)'
       const lift=min(1,max(0,director.current?.bookLift??0))
       const full=pose(1)
       deck.style.transform=full
       // Never freeze the backdrop. Only the detached manuscript settles.
       rig.style.transform=lift===0?full:lift===1?'':pose(1-lift*lift*(3-2*lift))
-      frame=requestAnimationFrame(tick)
+      frame=nextFrame(tick)
     }
-    const start=()=>{cancelAnimationFrame(frame);measure();s.last=performance.now();frame=requestAnimationFrame(tick)}
+    const start=()=>{cancelFrame(frame);measure();s.last=performance.now();frame=nextFrame(tick)}
     window.addEventListener('resize',measure)
     document.addEventListener('visibilitychange',start);start()
-    return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',start);window.removeEventListener('resize',measure)}
+    return ()=>{cancelFrame(frame);document.removeEventListener('visibilitychange',start);window.removeEventListener('resize',measure)}
   },[world,cinematic,i,reduced,director])
 }
 
@@ -65,7 +57,8 @@ const edge:Pt[][]=[
  [[0,0],[155,0],[170,220],[194,361],[275,381],[288,368],[311,368],[319,411],[343,482],[405,517],[481,547],[533,486],[539,441],[581,437],[589,465],[737,484],[760,477],[790,483],[1104,525],[1126,522],[1195,528],[1224,550],[1280,562]]
 ]
 const regions=new WeakMap<HTMLImageElement,{mask:Path2D,far:CanvasImageSource}>()
-function coastline(image:HTMLImageElement,i:number){
+export function coastline(image:HTMLImageElement,i:number){
+  const cache=regions.get(image);if(cache)return cache
   const path=new Path2D(),ridge=edge[i]
   path.moveTo(0,0)
   for(const [x,y] of ridge)path.lineTo(x,y)
@@ -109,9 +102,9 @@ function coastline(image:HTMLImageElement,i:number){
   }
   return result
 }
-export function distantFrame(g:CanvasRenderingContext2D,plate:HTMLImageElement|null,i:number,t:number){
-  const wave=swell(t),a=energy[i]
-  const dy=-9.85*wave.rise*a,dx=-3.5*wave.surge*a,roll=-.0131*wave.bank*a
+export function distantFrame(g:CanvasRenderingContext2D,plate:HTMLImageElement|null,i:number){
+  const wave=ocean.hull,a=1
+  const dy=-8.6*wave.rise-2.1*wave.pitch,dx=-3.1*wave.surge*a,roll=-.011*wave.bank*a
   function transform(){
     g.translate(640+dx,360+dy);g.rotate(roll);g.translate(-640,-360)
   }

@@ -1,4 +1,7 @@
-import {distantFrame,swell} from '../engine/seaMotion'
+import {seaPass} from '../engine3d/tide'
+import {frame as nextFrame,cancel as cancelFrame} from '../engine/clock'
+import {ocean,weather} from '../engine/ocean'
+import {distantFrame,coastline} from '../engine/seaMotion'
 import {lava} from '../engine/lava'
 import {waterfalls} from '../engine/waterfalls'
 import {audio} from '../engine/audio'
@@ -15,157 +18,7 @@ const phaseTable=Float32Array.from({length:4096},(_,j)=>random(j))
 const n=(j:number)=>phaseTable[j&4095]
 type G=CanvasRenderingContext2D
 type Point=[number,number]
-type WorldWind={dir:number,wind:number,gust:number,drift:number}
-
-// A travelling pressure field in the plane of the coast. Drift integrates
-// the gusts, so a change in wind speed cannot teleport a dust particle.
-function weather(i:number,t:number):WorldWind{
-  const [dir,mean,omega]=[[1,.79,.78],[-1,.66,1.05],[1,.49,.67],[1,1.06,1.27],[-1,.34,.43]][i]
-  const f=omega*t+i*3.4
-  const gust=.25*sin(f)+.16*sin(2.13*f+1)+.08*sin(4.74*f+3)
-  const drift=mean*dir*(t-(.25*cos(f)+.16/2.13*cos(2.13*f+1)+.08/4.74*cos(4.74*f+3))/omega)
-  return {dir,wind:mean*dir*(1+gust),gust,drift}
-}
-function area(points:Point[]){
-  const path=new Path2D()
-  for(const [x,y] of points)path.lineTo(x,y)
-  path.closePath()
-  return path
-}
-
-// Open water between the near rail posts and along the five coastlines.
-const seaMask:Path2D[]=[]
-const waterSeeds:number[][]=[]
-function mask(i:number){
-  if(seaMask[i])return seaMask[i]
-  const edge:Point[][]=[
-    [[216,404],[481,401],[498,437],[621,438],[636,406],[828,406],[835,441],[953,441],[961,408],[968,408],[992,452],[1220,467],[1241,442],[1280,438],[1280,475],[1240,483],[356,445],[355,422],[312,424],[312,442],[225,434]],
-    [[593,480],[818,480],[814,525],[804,552],[785,574],[628,562],[606,547],[596,519]],
-    [[274,448],[364,449],[392,465],[515,467],[518,462],[554,462],[571,470],[616,471],[650,465],[797,471],[810,479],[946,482],[1070,481],[1110,488],[1280,496],[1280,513],[271,458]],
-    [], // Two separate bands meet the Forge post.
-    [[307,401],[657,400],[752,414],[928,422],[1117,432],[1280,444],[1280,553],[1177,538],[1139,524],[1097,529],[746,481],[589,460],[578,441],[550,441],[534,481],[496,549],[398,519],[371,491],[344,486]]
-  ]
-  const path=new Path2D()
-  function gap(...pts:Point[]){path.addPath(area(pts))}
-  if(i===3){
-    gap([0,416],[180,413],[195,418],[330,420],[330,428],[0,459])
-    gap([378,418],[550,423],[615,429],[689,439],[826,443],[1045,452],[1170,471],[1280,478],[1280,530],[845,480],[824,488],[756,500],[695,499],[628,485],[537,448],[378,428])
-  }else gap(...edge[i])
-  if(i===1){
-    gap([860,485],[987,491],[1116,503],[1000,497])
-    gap([1169,504],[1280,507],[1280,522])
-    gap([0,489],[70,487],[48,535],[0,539])
-    gap([132,486],[210,484],[208,523],[132,529])
-    gap([239,483],[299,481],[298,509],[285,516],[239,520])
-    gap([339,480],[405,478],[405,507],[339,512])
-    gap([445,479],[498,481],[497,508],[445,506])
-    gap([520,482],[550,484],[546,506],[520,507])
-    gap([864,508],[964,517],[964,540],[865,529])
-    gap([1003,521],[1117,531],[1116,553],[1003,542])
-    gap([1169,535],[1280,546],[1280,571],[1170,558])
-    gap([868,550],[963,560],[963,587],[886,577])
-    gap([1003,565],[1114,576],[1109,607],[1003,593])
-    gap([1172,584],[1280,598],[1280,630],[1176,617])
-  }
-  const openings:number[][][]=[
-    [[300,310],[364,369],[391,414],[447,497],[532,583],[617,672],[707,768],[804,862],[899,963],[1001,1031]],
-    [], // Emerald has two nonparallel rails. Its apertures are traced below.
-    [[330,342],[378,401],[436,465],[504,536],[578,606],[650,687],[748,798],[851,905],[956,1029],[1079,1163],[1217,1280]],
-    [[0,65],[131,204],[254,274],[292,327],[383,403],[425,438],[468,500],[548,586],[622,825],[922,1022],[1091,1182],[1258,1280]],
-    [[593,636],[676,736],[802,903],[965,1090],[1220,1280]]
-  ]
-  for(const [a,b] of openings[i]){
-    const slot=(top:number,m:number,bottom:number,k:number)=>gap([a,top+m*a],[b,top+m*b],[b,bottom+k*b],[a,bottom+k*a])
-    if(i===0)slot(449,.049,497,.065)
-    if(i===2)slot(465,.059,499,.108)
-    if(i===3){
-      if(a<350)slot(497,-.119,547,-.152)
-      else if(a<540)slot(403,.148,407,.18)
-      else if(a<620)gap([548,473],[585,489],[587,515],[549,505])
-      else if(a<825)gap([622,502],[680,516],[735,520],[825,505],[825,549],[627,523])
-      else slot(398,.148,362,.226)
-    }
-    if(i===4){
-      slot(393,.168,372,.247)
-      if(a<1090)slot(400,.25,375,.30)
-    }
-  }
-  seaMask[i]=path
-  return path
-}
-
-// Build a water-only texture once per plate. Extend valid ocean pixels into
-// the occluded margin by reflection. A travelling wave can
-// now sample behind a post without ever sampling its timber or rigging.
-// The reflected sea is immutable after construction. The first draw may use
-// the software canvas while Chrome uploads a GPU-friendly ImageBitmap once;
-// subsequent wave strips sample that same unscaled, pixel-identical plate.
-// Do not lower the source resolution or resample the water in the animation.
-const oceanCache=new WeakMap<HTMLImageElement,CanvasImageSource>()
-function ocean(plate:HTMLImageElement,i:number){
-  const prior=oceanCache.get(plate)
-  if(prior)return prior
-  const layer=document.createElement('canvas')
-  layer.width=1280;layer.height=720
-  const ctx=layer.getContext('2d',{willReadFrequently:true})!
-  ctx.fillStyle='#fff';ctx.fill(mask(i))
-  const start=380,w=1280,h=720-start
-  const alpha=ctx.getImageData(0,start,w,h).data
-  ctx.drawImage(plate,0,0)
-  const frame=ctx.getImageData(0,start,w,h),pixels=new Uint32Array(frame.data.buffer)
-  const valid=new Uint8Array(w*h)
-  for(let j=w+1;j<w*(h-1);j++){
-    const n=j*4+3
-    if(alpha[n]===255&&alpha[n-8]&&alpha[n+8]&&alpha[n-8*w]&&alpha[n+8*w])valid[j]=1
-  }
-  // Mirror the wave texture at every aperture. Vertical extension first
-  // keeps the flow continuous beneath even a nearly horizontal crossbar.
-  function extend(origin:number,length:number,stride:number,radius:number){
-    let last=-1
-    for(let k=0;k<=length;k++){
-      if(k!==length&&!valid[origin+k*stride])continue
-      if(k>last+1){
-        for(let t=1;t<=Math.min(radius,k-last-1);t++){
-          const low=last+t,high=k-t
-          if(last>=0&&(k===length||low<=high)){
-            const j=origin+(last-t+1)*stride
-            pixels[origin+low*stride]=pixels[valid[j]?j:origin+last*stride]
-          }
-          if(k<length){
-            if(last>=0&&high<=low)continue
-            const j=origin+(k+t-1)*stride
-            pixels[origin+high*stride]=pixels[valid[j]?j:origin+k*stride]
-          }
-        }
-      }
-      last=k
-    }
-  }
-  for(let x=0;x<w;x++)extend(x,h,w,34)
-  for(let y=0;y<h;y++)extend(y*w,w,1,11)
-  ctx.putImageData(frame,0,start);oceanCache.set(plate,layer)
-  if(typeof createImageBitmap==='function'){
-    void createImageBitmap(layer).then(bitmap=>{
-      if(oceanCache.get(plate)===layer)oceanCache.set(plate,bitmap)
-      else bitmap.close()
-    }).catch(()=>{/* Retain the original exact-resolution canvas. */})
-  }
-  return layer
-}
-function visibleWater(i:number,horizon:number,x0:number){
-  if(waterSeeds[i])return waterSeeds[i]
-  const check=document.createElement('canvas').getContext('2d')!
-  const shape=mask(i)
-  const seeds:number[]=[]
-  for(let j=1;j<=920;j++){
-    const z=n(j+139),x=x0+n(j+1930)*(1280-x0),y=horizon+z*z*267
-    if(check.isPointInPath(shape,x,y)||check.isPointInPath(shape,x,y-4)||check.isPointInPath(shape,x,y+4))seeds.push(j)
-  }
-  waterSeeds[i]=seeds
-  return seeds
-}
-
-// Reusable feathered sprites. No gradient or bitmap allocation in the particle loop.
+import {area,waterTexture} from '../engine/shore'
 const sprites=new Map<string,HTMLCanvasElement>()
 function sprite(color:string,haze=false){
   const key=color+Number(haze)
@@ -257,8 +110,8 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
   audio.weather(i,gust)
   const source=plate?.complete&&plate.naturalWidth===1280&&plate.naturalHeight===720?plate:null
   const flash=i===3?stormFlash(t):0
-  const distance=distantFrame(g,source,i,t)
-  const waves=swell(t)
+  const distance=distantFrame(g,source,i)
+  const waves=ocean.hull
   if(source){
     g.save();distance.transform()
     drawSky(g,source,i,t,wind,flash)
@@ -275,110 +128,11 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     g.drawImage(sprite(color,haze),x-r,y-r*sy,r*2,r*2*sy)
   }
 
-  // Perspective water. Three wave directions drive refraction, wave slope,
-  // the width of each reflection and intermittent broken foam at the crests.
-  const [horizon,x0,reflection,storm]=[[400,198,820,.59],[474,0,345,.83],[446,272,836,.53],[409,0,907,1.15],[399,303,372,.75]][i]
-  const water=['#97bece','#daeff0','#ffeaca','#ffaa63','#c4e4ff'][i]
+  const horizon=[400,474,446,409,399][i]
   const beaconAngle=t*.585+.32
   const beaconSpan=-458*cos(beaconAngle)
   const beaconGlint=i===4?max(0,sin(beaconAngle))**8:0
-  const heave=1.24*waves.rise+.33*sin(2.53*t+i)
-  const roll=.0055*waves.bank+.0014*cos(t*2.07)
-  g.save()
-  g.clip(mask(i))
-  // Clip in deck coordinates and move water beneath the stationary cutout. A smaller differential than the horizon
-  // keeps the hidden sampling margin inside narrow gaps.
-  g.translate(640-2.6*waves.surge,360-5.7*waves.rise)
-  g.rotate(-.0068*waves.bank)
-  g.translate(-640,-360)
-  if(source){
-    const sea=ocean(source,i)
-    const bands=detailed?78:52
-    // Reuse the long-wave phase at both ends of each strip, so the swell
-    // cannot tear at segment boundaries while the boat pitches.
-    const slope=(v:number)=>storm*(1.02*heave+(.32+v)*2.54*sin(21*v-1.68*t)+.49*cos(57*v-2.67*t))
-    g.globalAlpha=1
-    // Cover the top boundary on a trough, including the outer apertures.
-    g.drawImage(sea,0,horizon-18,1280,24,0,horizon-18,1280,24)
-    for(let j=0;j<bands;j++){
-      const z=j/bands,next=(j+1)/bands
-      const y=horizon+300*z*z,bottom=horizon+300*next*next
-      if(y>=720)break
-      // Both boundaries sample the same travelling swell as neighbouring
-      // strips. Stretch to the next boundary rather than leaving a moving seam.
-      const dx=storm*(.36+z)*(4.8*sin(32*z-2.4*t)+2.9*sin(15*z+1.5*t)+.8*cos(75*z+4*t))
-      const dy=slope(z),end=slope(next)
-      const sy=max(0,y-1),height=min(720,bottom+1)-sy
-      if(height>0&&sy<675){
-        g.drawImage(sea,x0,sy,1280-x0,height,x0+dx,sy+dy,1280-x0,max(.5,height+end-dy+.18))
-        if(right>=1250&&dx<12)g.drawImage(sea,1275,sy,5,height,1279+dx,sy+dy,15-dx,max(.5,height+end-dy+.18))
-        if(left<=30&&!x0)g.drawImage(sea,0,sy,4,height,-14,sy+dy,15+dx,max(.5,height+end-dy+.18))
-      }
-    }
-  }
-  const seeds=visibleWater(i,horizon,x0)
-  for(let k=0;k<seeds.length;k+=detailed?1:2){
-    const j=seeds[k]
-    const z=n(j+139),f=z*z
-    const x=x0+n(j+1930)*(1280-x0)
-    if(x+31<left||x-8>right)continue
-    const u=(x-640)/(1+z*1.54)
-    const swell=sin(21*z+.026*u-1.68*t),cross=sin(57*z-.074*u-2.67*t)
-    const ripple=cos(157*z+.136*u-4.64*t+drift*.11)
-    const slope=.54*swell+.35*cross+.24*ripple
-    // Flecks narrow on a steep face and spread at grazing incidence.
-    const width=(1+z*4.8)*(1+2.9*n(j+980))*(1+.22*cos(21*z+.026*u-1.68*t))
-    const y=horizon+f*267+(slope*4.8+heave+roll*u)*storm*(.3+z)
-    const xx=x+2.4*swell+1.83*cross+.95*wind+1.6*sin(9*z+drift*.67)
-    const spread=36+85*z+13*cross
-    const moonlight=exp(-(((xx-reflection)/spread)**2))
-    const torch=i===4?(.16+.78*beaconGlint)*exp(-(((xx-870-beaconSpan*.13)/(.42*spread+16))**2)):0
-    const thunder=flash>0?flash*.58*exp(-(((xx-995)/(spread+32))**2)):0
-    const spec=moonlight+torch+thunder
-    const crest=clamp((slope-.44)*2.8)
-    const albedo=spec*.43+.19*storm
-    if(slope<0)line(xx,y,xx+width,y-.8*ripple,.84+z*1.3,'#061523',-.39*slope)
-    else{
-      line(xx,y,xx+width,y+.9*ripple,.45+.91*z,i===4&&xx>700?'#f1ce99':water,albedo*(.41+.71*slope))
-      if(crest>.02)line(xx+width*.32,y-.45,xx+width*1.1,y-.2+.73*ripple,.75,'#e0edef',crest*(.35+spec*.46))
-    }
-  }
-  // Broken, short whitecaps form at the crest, then dissolve behind it.
-  // Occlusion by the railing comes from the same gap mask as the refraction.
-  g.lineCap='round'
-  for(let j=0;j<60;j++){
-    const seed=n(j+124),speed=.143+.067*n(j+51)
-    const age=fract(t*speed+seed)
-    const deep=.11+.61*n(j+240)+age*.085
-    const x=x0+n(526+j)*(1280-x0)+wind*age*13
-    if(!visible(x,40))continue
-    // Use the same long swell and crossing chop as the reflections. Foam
-    // peaks on the rising face, drifts downwind and trails into the trough.
-    const u=(x-640)/(1+deep*1.54)
-    const wave=21*deep+.026*u-1.68*t,cross=57*deep-.074*u-2.67*t
-    const slope=.54*sin(wave)+.35*sin(cross)
-    const energy=clamp((.63*sin(wave+.45)+.28*sin(cross+.7)+.1)*1.5)
-    if(energy<.045)continue
-    const y=horizon+267*deep*deep+storm*(slope*4.8+heave+roll*u)*(.3+deep)
-    const size=(6+deep*(21+43*n(j+31)))*(.77+.39*age)
-    const opacity=sin(PI*age)*energy*(.23+.38*storm)
-    const centre=x+2.4*sin(wave)+1.83*sin(cross)+wind
-    const tilt=deep*(2.1*cos(wave)-1.35*cos(cross))
-    g.beginPath()
-    for(let k=0;k<8;k++){
-      const f=k/7-.5,X=centre+size*f
-      const Y=y+tilt*f+deep*(7*f*f-.92+.6*sin(k*2.4+cross))
-      if(k===0)g.moveTo(X,Y);else g.lineTo(X,Y)
-    }
-    g.strokeStyle=water;g.globalAlpha=opacity;g.lineWidth=.44+1.13*deep;g.stroke()
-    for(let k=0;k<5;k++){
-      const f=n(j*13+k)-.5,lag=.3+age*n(903+j*7+k)
-      const X=centre+size*f+wind*lag*2,Y=y+tilt*f+deep*(f*f*8+lag*6)+sin(k+t*3)*.45
-      line(X,Y,X+size*(.06+.11*lag),Y+tilt*.09,.5+deep*.51,water,opacity*(1-.55*lag))
-    }
-  }
-  g.restore()
-
+  const heave=waves.rise,roll=.005*waves.bank
   function foam(x:number,y:number,r:number,width:number){
     if(!visible(x,r+26))return
     for(let k=0;k<18;k++){
@@ -486,7 +240,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     for(let j=0;j<2;j++){
       const [cx,cy,weight]=j?[1107,448,.58]:[555,429,1]
       if(!visible(cx,j?195:150))continue
-      const dy=weight*(3.68*heave+1.93*sin(t*.77+j))
+      const dy=weight*(1.6*heave-17*ocean.height(j?9:-2,8+j*2,false))
       const pitch=weight*(1.43*roll+.0045*sin(t*1.09+j))
       g.save()
       if(source){
@@ -680,7 +434,8 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
   }
   // Secondary motion on traced features of each painting. Draw into the
   // existing surface instead of compositing another full-resolution canvas.
-  const rush=wake(i,t),hint=reflected(i,t),breeze=weatherAccent(i,t)
+  const now=performance.now()*.001
+  const rush=wake(i,now),hint=reflected(i,now),breeze=weatherAccent(i,t)
   if(i===0){
     const a=.10+breeze+.03*rush
     for(let k=0;k<11;k++){
@@ -761,7 +516,20 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
 }){
   const ref=useRef<HTMLCanvasElement>(null)
   const source=useRef<HTMLImageElement>(null)
+  const waterHost=useRef<HTMLDivElement>(null)
   const previous=useRef(0)
+  useEffect(()=>{
+    const im=source.current
+    if(!im||active)return
+    // Do plate readbacks away from selection and outside animation callbacks.
+    const timer=setTimeout(()=>{
+      if(!im.isConnected||im.naturalWidth!==1280)return
+      const prep=()=>{if(im.isConnected){coastline(im,index);waterTexture(im,index)}}
+      if(window.requestIdleCallback)window.requestIdleCallback(prep)
+      else prep()
+    },2100+index*1350)
+    return ()=>clearTimeout(timer)
+  },[index,active])
   useEffect(()=>{
     const c=ref.current,im=source.current
     if(!c||!im)return
@@ -780,11 +548,12 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     // underneath and spend the background budget on temporal resolution.
     const cap=quality==='ultra'?120:quality==='high'?100:detailed?84:72
     let left=0,right=1280,fullWidth=16,offset=0
+    let startX=0,view=1280
     const resize=()=>{
       const w=c.clientWidth,h=c.clientHeight
       const width=Math.max(w,h*16/9)
       const [lo,hi,start,span]=visibleSpan(index,w,h)
-      left=lo;right=hi
+      left=lo;right=hi;startX=start;view=span
       const size=min(cap,max(60,Math.ceil(width*(window.devicePixelRatio||1)/16)))
       // Size just the visible part of the ocean on a tall screen. Preserve the
       // plate's CSS cover origin and texel density, including fractional offsets.
@@ -796,17 +565,27 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
       if(c.width!==widthPx)c.width=widthPx
       if(c.height!==size*9)c.height=size*9
     }
+    let failed=false
     let handle=0,last=-1000,slowFrames=0,lastTick=0,spareFrames=0
     let fps=reading?24:highFrameRate?60:detailed?30:24
     const frame=(now:number)=>{
       if(document.hidden)return
       const stop=still
+      if(!stop||ocean.world!==index)ocean.advance(index,now)
+      if(!failed&&im.naturalWidth===1280&&waterHost.current&&!localSource){
+        try{
+          const pass=seaPass()
+          pass.attach(waterHost.current,im,index)
+          pass.render(now,startX,view,fullWidth,stop)
+          if(pass.low&&!stop)fps=24
+        }catch(error){failed=true;console.warn('Water pass unavailable',error)}
+      }
       const period=1000/fps
       const elapsed=now-last
       const tick=lastTick?now-lastTick:0
       lastTick=now
       if(elapsed>=period-1||stop){
-        const time=stop?previous.current:now*.001
+        const time=stop?previous.current:ocean.seconds
         previous.current=time
         const paintStart=performance.now()
         g.setTransform(fullWidth/500,0,0,fullWidth/500,-offset,0)
@@ -826,10 +605,10 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
         // Skip missed slots after a long frame without drawing a burst.
         last=elapsed>period*2?now:last+period
       }
-      if(!stop)handle=requestAnimationFrame(frame)
+      if(!stop)handle=nextFrame(frame)
     }
     const restart=()=>{
-      cancelAnimationFrame(handle);last=-1000;lastTick=0;resize()
+      cancelFrame(handle);last=-1000;lastTick=0;resize()
       frame(performance.now())
     }
     const observer=new ResizeObserver(restart)
@@ -840,7 +619,7 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     return ()=>{
       observer.disconnect()
       document.removeEventListener('visibilitychange',restart)
-      im.removeEventListener('load',restart);cancelAnimationFrame(handle)
+      im.removeEventListener('load',restart);cancelFrame(handle)
     }
   },[active,index,still,reading,quality])
   // Cover leaves negative horizontal space on tall screens. Keep the main
@@ -861,5 +640,6 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
       }} onLoad={e=>{e.currentTarget.style.visibility='visible'}}/>
     <canvas ref={ref} data-world-motion={index} aria-hidden="true" width="16" height="9"
       className="absolute inset-0 h-full w-full object-cover pointer-events-none" style={{objectPosition}}/>
+    <div ref={waterHost} className="absolute inset-0 pointer-events-none" aria-hidden="true"/>
   </div>
 }
