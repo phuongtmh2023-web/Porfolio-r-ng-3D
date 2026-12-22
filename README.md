@@ -2,12 +2,18 @@
 
 Portfolio Việt – Anh của Trần Minh Phương. Năm rương tương ứng với Giới thiệu, Kinh nghiệm, Sự kiện, Dự án học tập và Liên hệ. Người xem có thể mở sách 3D, lật trang hoặc dùng chế độ Đọc nhanh.
 
+## V25.0 · Bản thử nghiệm
+
+Nước và sinh vật dùng chung thời gian mô phỏng, hướng gió và tọa độ. Boong cùng lan can vẫn nằm trong ảnh nền gốc. Bộ điều khiển giữ rương 3D và nền cùng nhịp tàu khi cuốn sách còn trên boong. Chế độ thích ứng giảm hoạt động ở xa và tần suất hiệu ứng phụ. Khi bật giảm chuyển động trong hệ điều hành, cảnh sẽ đứng yên.
+
+[Đo Chrome trước và sau](https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D/actions/runs/50865740470) so sánh V24.7 với mốc `d408a5e` trước khi tối ưu thêm lượt vẽ độ sâu. Cả năm bài thử chức năng đạt. Máy đo dựng hình bằng SwiftShader trên CPU và chưa đạt mục tiêu FPS. Cần đo lại trên điện thoại có GPU.
+
 ## Chạy trên máy khác
 
 Cài Git và Node.js 24 kèm npm. Dùng Chrome có WebGL 2 và bật tăng tốc đồ họa để xem các cảnh 3D. Máy chủ cục bộ dùng `node:sqlite`. Mở PowerShell hoặc Terminal tại thư mục bạn muốn dùng để lưu dự án.
 
 ```sh
-git clone https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D.git
+git clone --branch v25.0-living-world https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D.git
 cd Porfolio-r-ng-3D
 npm ci
 npm run check
@@ -33,6 +39,8 @@ Mở `dist/Tran-Minh-Phuong-V25.0.html` trực tiếp trong Chrome. Tệp mang t
 ## Kiểm thử
 
 - `npm run check` kiểm tra kiểu TypeScript.
+- Sau khi build, `node --test tests/*.test.mjs` kiểm tra thêm tính toàn vẹn, mô phỏng sóng và quyền Owner trong cơ sở dữ liệu tạm.
+- Khi có `playwright-core` và biến môi trường `CHROME_BIN`, chạy `node tests/mobile-depth.cjs` để so sánh RGBA từng rương ở tư thế đóng. Lệnh có đồng bộ đọc pixel nên không dùng để đo FPS. Sau khi xuất HTML, `node tests/offline-qa.cjs` kiểm tra đọc ảnh và tương tác với sách khi ngắt mạng.
 - `npm test` sau khi build đối chiếu 111 MP3 với danh mục SHA-256, kiểm tra năm cảnh, phông chữ, worker 3D, 19 ảnh cùng gói ảnh thu nhỏ, API đọc sách và giới hạn thư mục máy chủ.
 - Trong Chrome, mở lần đầu với bộ nhớ đệm trống. Thử từng rương, lật trang, đóng sách, quan sát dây buộc, nắp rương và kiểm tra âm thanh khi đã bật loa.
 - Thử [Đọc nhanh mục Sự kiện](http://127.0.0.1:4321/#events) và [một album](http://127.0.0.1:4321/#events/esuhai-20-nam). Kiểm tra chuyển ngôn ngữ, mở ảnh, chuyển ảnh, đóng bằng Escape và quay về màn hình chính.

@@ -279,6 +279,10 @@ export class Stage3D {
     if(this.configured===q&&this.vw===innerWidth&&this.vh===innerHeight)return
     this.configured=q
     this.quality=q
+    // At mobile resolution the extra opaque depth submission was drawing
+    // 70k–607k triangles twice, with the same RGBA output in all five views.
+    // The normal opaque pass still writes depth, including while the lid moves.
+    this.scene.userData.occlusion=q==='mobile'?undefined:this.prepass
     this.renderer.setPixelRatio(this.pixelScale(q))
     const sm=Math.min(this.renderer.capabilities.maxTextureSize,q==="ultra"?4096:q==="high"?2048:q==="mobile"?768:1024);
     this.key.shadow.mapSize.set(sm, sm);

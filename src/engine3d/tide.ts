@@ -39,6 +39,9 @@ const oceanVS=`
 uniform vec4 waves[${waveCount}];
 uniform vec4 rings[${maxImpacts}];
 uniform vec2 extent;
+uniform vec4 spine[7];
+uniform float girth;
+varying float contactShade;
 varying vec3 field;
 varying vec3 detail;
 varying vec2 at;
@@ -76,6 +79,24 @@ void main(){
      energy+=abs(a);
    }
  }
+ // A moving pressure ridge with a darker submerged core. Line segments
+ // connect samples from the deformed back, so no separate wake mesh.
+ contactShade=0.;
+ if(girth>0.&&z<13.){
+   float ridge=0.;
+   for(int j=0;j<6;j++){
+     vec4 a=spine[j],b=spine[j+1];
+     vec2 ab=b.xy-a.xy;
+     float u=clamp(dot(p-a.xy,ab)/max(.0001,dot(ab,ab)),0.,1.);
+     vec4 body=mix(a,b,u);
+     vec2 delta=p-body.xy;
+     float r=length(delta)/max(.04,body.w);
+     contactShade=max(contactShade,body.z*(1.-smoothstep(.3,1.85,r)));
+     ridge=max(ridge,body.z*(1.-smoothstep(0.,.73,abs(r-1.06))));
+   }
+   h+=girth*(.075*contactShade+.091*ridge);
+   energy+=girth*.127*ridge;
+ }
  vec2 move=horiz*(1.-wall);
  move.x+=wall*h*tanh(x);
  at=p;
@@ -93,6 +114,7 @@ uniform float drift;
 uniform float time;
 uniform float moon;
 uniform float eye;
+varying float contactShade;
 varying vec3 field;
 varying vec3 detail;
 varying vec2 at;
@@ -115,6 +137,7 @@ void main(){
  vec2 offset=vec2(6.*slope.x+field.z*4.,30.*field.z+4.*slope.y+grain*.49);
  vec3 base=texture2D(surface,uv+offset*vec2(1./1280.,1./720.)*(1.-depth*.72)).rgb;
  vec3 col=mix(base,deepColor,.048+.071*depth);
+ col*=1.-.39*contactShade;
  col*=1.+.30*(slope.y+.34*slope.x)+.036*grain;
  col+=lightColor*(.026*fresnel+.22*lightPath*glint*sun.z)*(.8+.2*a);
  float foam=smoothstep(.165,.26,detail.x+.036*grain)*smoothstep(.06,.14,length(slope)+.04);
@@ -210,6 +233,7 @@ export class Tide{
  private camera=new T.PerspectiveCamera(Math.atan(360/500)*360/Math.PI,1280/720,.1,220)
  private cache=new Map<number,ReturnType<typeof textures>>()
  private u={
+   girth:{value:0},spine:{value:new Float32Array(7*4)},
    coverage:{value:null as T.Texture|null},surface:{value:null as T.Texture|null},
    crop:{value:new T.Vector4()},extent:{value:new T.Vector2()},eye:{value:2},
    waves:{value:ocean.waves},rings:{value:ocean.ripples},time:{value:0},drift:{value:0},

@@ -235,7 +235,7 @@ function stage(t:number,stops:number[]){
 const snakeStops=[0,6,12,15,23,31,41,46,54,66]
 const whaleStops=[0,8,13,15,16.6,24,31,42]
 const snakeTrack=[
- [17,2.08,-15],[13,1.55,-15],[10,1.06,-14.4],[8.3,.78,-13.45],[6.9,.34,-12.1],[5.4,-.09,-10.9],
+ [17,2.08,-15],[13,1.55,-15],[10,1.06,-14.4],[8.3,.53,-13.45],[7.04,-.012,-12.1],[5.4,-.09,-10.9],
  [1.6,-.084,-9.5],[-1.9,-.09,-8.25],[-1.75,-.081,-5.6],[.85,-.09,-3.94],[3.26,-.109,-3.11],
  [3.25,-.11,-2.16],[.76,-.117,-1.49],[-2.75,-.16,-1.34],[-4.3,-.9,-2.6],[-4,-1.24,-6.4],
  [1.9,-1.11,-9],[6.4,-.17,-11.5],[8.1,.51,-12.8],[10.9,1.12,-14.5],[16,2.13,-15],[24,2.13,-16]
@@ -265,7 +265,7 @@ class Marine{
  private tangent=new V()
  private raw=new V()
  private guide=new V()
- constructor(private snake:boolean,uniforms:Uniforms){
+ constructor(private snake:boolean,private uniforms:Uniforms){
    this.body=new Body(snake?'snake':'whale',uniforms,snake?156:94,24)
    this.group.add(this.body.mesh)
    if(!snake){
@@ -289,7 +289,7 @@ class Marine{
      const a=max(0,min(1,d/curveLength))
      course.getPointAt(a,this.raw);course.getTangentAt(a,this.tangent)
      const z=-this.raw.z
-     const wet=1-smoothstep(10.8,12.65,z)
+     const wet=1-smoothstep(11.2,12.95,z)
      const offset=(.15+wet*.18)*(.8+.2*sin(t*.56))*sin(2.04*d-1.41*t+.7*sin(t*.59))
      p.set(this.raw.x+this.tangent.z*offset,this.raw.y,this.raw.z-this.tangent.x*offset)
      p.y+=wet*(.052+ocean.height(p.x,-p.z)*.94+.061*sin(d*2.43-t*speed)+(.128+attention*.24)*exp(-u*23))
@@ -336,6 +336,7 @@ class Marine{
  }
  update(spray:Spray,lo:number,hi:number){
    const {snake,body}=this
+   this.uniforms.girth.value=0
    const encounterAt=encounter(snake?1:4,ocean.elapsed)
    const {t,state,travel}=encounterAt
    this.group.visible=encounterAt.visible
@@ -349,6 +350,14 @@ class Marine{
    }
    if(!seen){this.group.visible=false;return}
    body.bend(true)
+   const girth=snake?.22:.8,spine=this.uniforms.spine.value as Float32Array
+   for(let j=0;j<7;j++){
+     const p=body.path[Math.round(j*(body.path.length-1)/6)],k=j*4
+     const wet=1-smoothstep(girth*.51,girth*1.64,abs(p.y-ocean.height(p.x,-p.z)))
+     spine[k]=p.x;spine[k+1]=-p.z;spine[k+2]=wet
+     spine[k+3]=girth*(j===6?.32:j===5?.67:1)
+     if(wet>0)this.uniforms.girth.value=girth
+   }
    const nose=body.path[0],blowhole=body.path[16]
    const depth=-nose.z,level=ocean.height(nose.x,depth)
    if(ocean.time-this.lastWake>.32){
@@ -406,9 +415,17 @@ class Flyer{
    const q=t%duration/duration,phase=TAU*q
    const bank=sin(phase+.68),dir=windSign[i]
    const pressure=ptera?envelope(ocean.volcanicAge,-4,-.5,7,15):0
+   const perch=eagle&&Math.floor(t/duration)%2===0?envelope(q,.16,.248,.32,.39):0
+   const fold=perch>0?envelope(q,.245,.268,.31,.334):0
    let px=ptera?845+254*cos(phase)+pressure*430:eagle?690+341*cos(phase):(-80+1440*q)*dir+(dir<0?1280:0)
    let py=ptera?100+42*sin(phase*2)-52*pressure:eagle?126+44*cos(phase*2):108+54*sin(phase)+18*sin(t*.83)
    let z=ptera?23+5*cos(phase+.8):eagle?22+6*sin(phase):32+8*cos(phase)
+   if(perch>0){
+     // Fixed stone pinnacle on the approved Golden plate. Only the
+     // visitor moves. Fold each wrist behind the back once weight settles.
+     px+=(691-px)*perch;py+=(211-py)*perch
+     z+=(32-z)*perch
+   }
    const plunge=gull&&Math.floor(t/duration)%3===1?envelope(q,.43,.563,.57,.69):0
    if(plunge>0){
      px+=plunge*(715-px);py+=plunge*(412-py)
@@ -426,11 +443,11 @@ class Flyer{
    const x=projectX(px,z),y=drafts[i]+(horizons[i]-py)*depth/500
    g.position.set(x,y,-z)
    const scale=ptera?1.39:eagle?1.12:gull?.61:.46
-   g.scale.setScalar(scale)
+   g.scale.setScalar(scale*(1-.34*perch))
    const course=ptera||eagle?Math.atan2(.64*cos(phase),-sin(phase)):dir>0?0:PI
-   g.rotation.set(.54*bank,PI-course-.48,.17*cos(phase*2)+(plunge>0?(q<.565?.79:-.64)*plunge:0),'YXZ')
+   g.rotation.set(.54*bank*(1-perch),(PI-course-.48)*(1-perch)+perch*(.6+.32*sin(t*1.8)),.17*cos(phase*2)*(1-perch)+(plunge>0?(q<.565?.79:-.64)*plunge:0),'YXZ')
    const beat=.5+.5*sin(phase*4.0+1.3)
-   const effort=max(pressure,smoothstep(eagle?.77:.58,1,beat))
+   const effort=(1-fold)*max(pressure,smoothstep(eagle?.77:.58,1,beat),perch*(1-perch)*3.9)
    const flight=t*(ptera?4.7:eagle?5.8:10.7)
    if(effort>.89&&t-this.lastFlap>5.6){
      audio.environmentCue('wing',x,z,ptera?.87:.58);this.lastFlap=t
@@ -450,7 +467,9 @@ class Flyer{
          const v=l/f.cols,index=k*(f.cols+1)+l
          const camber=.084*sin(PI*v)*(1-u)+.012*v*sin(7.2*t-u*13)*outer
          const membrane=effort*.062*v*v*sin(flight-1.2*u)+.012*(1-u)*sin(17*u)*v
-         f.xyz.setXYZ(index,front+v*(chord+feathers),y+camber-membrane,s*(span+.054*v*sin(PI*u)))
+         const x=front+v*(chord+feathers),height=y+camber-membrane
+         f.xyz.setXYZ(index,x*(1-fold)+fold*(-.38+.91*u+.36*v),height*(1-fold)+fold*(.12-.19*v-.063*u),
+           s*((span+.054*v*sin(PI*u))*(1-fold)+fold*(.1+.053*sin(u*PI))))
        }
      }
      f.commit()
@@ -539,10 +558,80 @@ class Ejecta{
    this.mist.visible=!!mist;this.mist.geometry.setDrawRange(0,mist/3)
    this.mist.geometry.attributes.position.needsUpdate=true
  }
- dispose(){this.object.dispose()}
+
+}
+// One small school in the two sheltered bays. A continuous fusiform loft
+// narrows at the caudal peduncle, then flares into a forked vertical fin.
+class Shoal{
+ readonly mesh:T.InstancedMesh
+ private pose=new T.Object3D()
+ private last=-1
+ private time={value:0}
+ constructor(uniforms:Uniforms){
+   const skin=new Skin(22,10),c=[]
+   for(let j=0;j<=skin.rows;j++){
+     const u=j/skin.rows
+     const trunk=.053*sqrt(max(0,sin(PI*min(1,u/.92))))*(1.34-.83*u)
+     const fin=smoothstep(.79,.99,u)
+     for(let k=0;k<=skin.cols;k++){
+       const a=k*TAU/skin.cols,v=sin(a),d=cos(a),m=j*(skin.cols+1)+k
+       const y=(trunk+.055*fin)*v
+       skin.xyz.setXYZ(m,.39*(.5-u)+fin*.036*d*d,y,d*(trunk*.51+.003*fin))
+       const s=.37-.24*v+.27*exp(-v*v*50)
+       c.push(.34*s,.68*s,.7*s)
+     }
+   }
+   skin.commit()
+   skin.geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
+   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,side:T.DoubleSide,transparent:true,opacity:.65,depthWrite:false})
+   mat.forceSinglePass=true
+   mat.onBeforeCompile=sh=>{
+     sh.uniforms.swimTime=this.time
+     sh.uniforms.crop=uniforms.crop;sh.uniforms.coverage=uniforms.coverage
+     sh.vertexShader='uniform float swimTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       float u=uv.x;
+       transformed.z+=.043*u*u*sin(11.*swimTime-5.2*u+float(gl_InstanceID)*1.11);
+     `)
+     sh.fragmentShader='uniform vec4 crop;uniform sampler2D coverage;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+       #include <clipping_planes_fragment>
+       vec2 p=gl_FragCoord.xy*crop.zw;
+       if(texture2D(coverage,vec2((crop.x+crop.y*p.x)/1280.,p.y)).r<.86) discard;
+     `)
+   }
+   this.mesh=new T.InstancedMesh(skin.geo,mat,9)
+   this.mesh.frustumCulled=false;this.mesh.renderOrder=2
+ }
+ update(t:number,i:number,lo:number,hi:number,low:boolean){
+   const age=i===1?(t+4)%67:(t+26)%51
+   const pulse=envelope(age,4,6,13,16)
+   const px=387+(age-4)*45
+   this.mesh.visible=pulse>0&&!low&&px>lo-100&&px<hi+100
+   if(!this.mesh.visible)return
+   this.time.value=t
+   if(t-this.last<1/30&&t>=this.last)return
+   this.last=t
+   const mat=this.mesh.material as T.MeshStandardMaterial
+   mat.opacity=pulse*.53
+   const d=this.pose
+   for(let j=0;j<9;j++){
+     const z=(i===1?5.6:9.52)+1.3*sin(.62*t+j*.74)+.36*cos(t*.61)
+     const x=projectX(px-j*7+16*cos(j*3.4)+3*sin(.7*t+j),z)
+     d.position.set(x,ocean.height(x,z)-.118-.037*cos(j+t),-z)
+     d.rotation.set(.27*cos(t*2.1+j),.16*sin(.52*t+j*.53),.04*cos(t+j))
+     d.scale.setScalar(.65+.4*rnd(72+j))
+     d.updateMatrix();this.mesh.setMatrixAt(j,d.matrix)
+   }
+   this.mesh.instanceMatrix.needsUpdate=true
+ }
+ dispose(){this.mesh.geometry.dispose();(this.mesh.material as T.Material).dispose();this.mesh.dispose()}
 }
 const skyKinds:Kind[]=['gull','tropic','eagle','pterosaur']
 export class Wildlife{
+ // Five small fixed slots. Keep compiled materials and buffers across
+ // reversals, but only attach the active realm to the scene graph.
+ private banks=new Map<number,{group:T.Group,marine?:Marine,flyer?:Flyer,ejecta?:Ejecta}>()
+ private shoal?:Shoal
  private marine?:Marine
  private flyer?:Flyer
  private ejecta?:Ejecta
@@ -551,23 +640,29 @@ export class Wildlife{
  private objects=new T.Group()
  private last=-1
  private emitted=-1
- constructor(scene:T.Scene,private uniforms:Uniforms){scene.add(this.objects)}
- private clear(){
-   const materials=new Set<T.MeshStandardMaterial>()
-   this.objects.traverse(o=>{
-     if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();materials.add(o.material)}
-   })
-   for(const m of materials){m.map?.dispose();m.normalMap?.dispose();m.dispose()}
-   this.objects.clear();this.ejecta?.dispose()
-   this.marine=undefined;this.flyer=undefined;this.ejecta=undefined
+ constructor(private scene:T.Scene,private uniforms:Uniforms){}
+ private select(i:number){
+   if(this.world>=0){
+     this.scene.remove(this.objects)
+     this.banks.set(this.world,{group:this.objects,marine:this.marine,flyer:this.flyer,ejecta:this.ejecta})
+   }
+   const bank=this.banks.get(i)
+   this.banks.delete(i)
+   this.objects=bank?.group??new T.Group()
+   this.marine=bank?.marine;this.flyer=bank?.flyer;this.ejecta=bank?.ejecta
+   this.scene.add(this.objects)
+   this.world=i;this.previous=-1;this.last=-1;this.uniforms.girth.value=0
  }
  update(i:number,lo:number,hi:number,low:boolean,still:boolean,spray:Spray){
-   if(this.world!==i){
-     this.clear();this.world=i;this.previous=-1;this.last=-1
-   }
+   if(this.world!==i)this.select(i)
+   if(this.shoal)this.shoal.mesh.visible=false
    this.objects.visible=!still
-   if(still)return
+   if(still){this.uniforms.girth.value=0;this.last=-1;return}
    const t=ocean.elapsed
+   if((i===2||i===1)&&!low){
+     if(!this.shoal){this.shoal=new Shoal(this.uniforms);this.scene.add(this.shoal.mesh)}
+     this.shoal.update(t,i,lo,hi,low)
+   }
    if(i===3){
      if(ocean.volcanicAge>=-3&&!this.ejecta){
        this.ejecta=new Ejecta()
@@ -591,5 +686,17 @@ export class Wildlife{
      if(this.last<0||t-this.last>=(low?1/30:1/60)){this.last=t;this.marine.update(spray,lo,hi)}
    }
  }
- dispose(){this.clear()}
+ dispose(){
+   if(this.shoal){this.scene.remove(this.shoal.mesh);this.shoal.dispose()}
+   this.scene.remove(this.objects)
+   const materials=new Set<T.MeshStandardMaterial>()
+   const free=(o:T.Object3D)=>{
+     if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();materials.add(o.material)}
+     if(o instanceof T.InstancedMesh)o.dispose()
+   }
+   this.objects.traverse(free)
+   for(const cached of this.banks.values())cached.group.traverse(free)
+   for(const m of materials){m.map?.dispose();m.normalMap?.dispose();m.dispose()}
+   this.objects.clear();this.banks.clear()
+ }
 }

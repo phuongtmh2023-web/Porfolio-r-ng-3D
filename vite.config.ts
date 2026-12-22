@@ -67,6 +67,18 @@ export default defineConfig({
       code=code.replace(caster,
         'if(!scene.userData.bodyDepth?.(light,shadowCamera,mask=>renderObject(scene,camera,shadowCamera,light,mask,this.type))) '+caster)
        .replace(allowed,'const visible = object.layers.test( layers ) && !layers.omit?.has(object);')
+      // compileAsync links programs but doesn't upload a mesh. Expose one
+      // attribute at a time, using the ordinary Three.js disposal registry.
+      // Index writes must never mutate the VAO of the previous draw.
+      const objectInit='objects = new WebGLObjects( _gl, geometries, attributes, bindingStates, info );'
+      if(!code.includes(objectInit))throw Error('Review Three.js attribute warm-up')
+      code=code.replace(objectInit,objectInit+`
+        _this.warmAttribute = ( geometry, attribute, element ) => {
+          geometries.get( null, geometry );
+          if ( element ) bindingStates.reset();
+          attributes.update( attribute, element ? _gl.ELEMENT_ARRAY_BUFFER : _gl.ARRAY_BUFFER );
+        };
+      `)
       const original='let index = geometry.index;'
       const release='attributes.remove( geometry.index );'
       if(!code.includes(original)||!code.includes(release))throw Error('Review the Three.js element buffer binding')

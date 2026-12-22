@@ -36,10 +36,17 @@ jobs:
         run: |
           npm run offline
           test -s dist/Tran-Minh-Phuong-V25.0.html
+      - name: Check offline reader and mobile pixel parity
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node tests/offline-qa.cjs
+          node tests/mobile-depth.cjs
       - name: Archive offline preview (not deployment)
         uses: actions/upload-artifact@v4
         with:
-          name: the-lost-treasures-v24-7-offline-preview
+          name: the-lost-treasures-v25-0-offline-preview
           path: dist/Tran-Minh-Phuong-V25.0.html
           if-no-files-found: error
           retention-days: 7

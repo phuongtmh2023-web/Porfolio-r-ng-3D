@@ -69,6 +69,34 @@ function inventory(ch:Chest3D){
  return {ch,geometry,material,maps,rig,bytes,archive:archiveForWorld(ch.worldIdx).id,master:'treasure-'+ch.worldIdx,peripheral:'/images/slot-'+ch.worldIdx+'.webp'}
 }
 type Entry=ReturnType<typeof inventory>
+// Warm the exact buffers the selected model will use. No preview geometry or
+// off-screen scene render. The generator holds references only for one job.
+type WarmRenderer=T.WebGLRenderer&{warmAttribute?:(g:T.BufferGeometry,a:T.BufferAttribute|T.InterleavedBufferAttribute,element:boolean)=>void}
+function* vertexJobs(renderer:WarmRenderer,e:Entry){
+ if(!renderer.warmAttribute)return
+ for(const g of e.geometry){
+   for(const a of Object.values(g.attributes)){
+     renderer.warmAttribute(g,a,false)
+     yield a.array.byteLength
+   }
+   const v=g.userData.facing
+   for(const a of [g.index,v?.eye,v?.sun,v?.raised,v?.raisedSun]){
+     if(!a)continue
+     renderer.warmAttribute(g,a,true)
+     yield a.array.byteLength
+   }
+ }
+}
+function uploadBatch(jobs:Generator<number>,ms:number){
+ const start=performance.now()
+ let bytes=0
+ do{
+   const job=jobs.next()
+   if(job.done)return true
+   bytes+=job.value
+ }while(bytes<6*1024*1024&&performance.now()-start<ms)
+ return false
+}
 function heroWorker(){
  return window.treasureSnapshot
   ?new Worker(window.treasureSnapshot.worker)
@@ -199,15 +227,23 @@ export class PersistentHeroAssetManager{
   // Yield between upload batches on a cold switch. A superseded selection
   // cannot touch disposed geometries or publish its old camera pose.
   let start=performance.now()
+  const token=this.warmToken
   for(const t of e.maps){
-    if(this.disposed||this.assets.get(i)!==e)return
+    if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
     r.initTexture(t)
     if(performance.now()-start>4){
       await new Promise<void>(resolve=>setTimeout(resolve,0))
       start=performance.now()
     }
   }
-  if(this.disposed||this.assets.get(i)!==e)return
+  if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
+  if(st.chest&&st.chest!==e.ch){
+    const jobs=vertexJobs(r,e)
+    while(!uploadBatch(jobs,3)){
+      await new Promise<void>(resolve=>setTimeout(resolve,0))
+      if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
+    }
+  }
   // Initialize cover, page and binding maps even on currently hidden leaves.
   const warm=new Set<T.Texture>()
   st.book.group.traverse(o=>{
@@ -253,12 +289,12 @@ export class PersistentHeroAssetManager{
   void this.load(i,false).then(e=>{
     const valid=()=>token===this.warmToken&&this.assets.get(i)===e&&!this.locked&&!this.disposed
     if(!valid())return
-    const textures=[...e.maps]
+    const textures=[...e.maps],jobs=vertexJobs(this.st.renderer,e)
     const step=()=>{
       if(!valid())return
       const t=performance.now(),r=this.st.renderer
       while(textures.length&&performance.now()-t<3)r.initTexture(textures.pop()!)
-      if(textures.length){this.schedule(step,16);return}
+      if(textures.length||performance.now()-t>=3||!uploadBatch(jobs,2)){this.schedule(step,16);return}
       prepareGems(e.ch.root)
       this.schedule(()=>{
         if(!valid())return
