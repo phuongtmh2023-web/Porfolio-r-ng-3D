@@ -7,15 +7,20 @@
 - src/App.tsx và engine/director.ts chỉ công bố lựa chọn thắng. Hợp đồng sẵn sàng tách làm hai giai đoạn.
 - engine3d/heroes.ts tách biên dịch. engine3d/book.ts hủy lượt cũ. Bỏ ảnh thay rương trung tâm khi khởi động.
 - PASS kiểm kiểu, build, 13 kiểm tra máy chủ và nội dung. PASS offline một sách, lật, zoom, trở về, giải mã 38 ảnh và không gọi mạng.
-- A NOT TESTED toàn bộ đảo chiều và đọc 5 sách trên build mới. Rương bên vẫn là ảnh. Chưa chứng nhận A hoàn tất.
+- A PARTIAL. Rương bên vẫn là ảnh. Chưa chứng nhận tốc độ và tính đồng nhất toàn carousel.
 - B FAIL bản chính còn boong trong ảnh. Đang dựng thử mạn thật và dùng trường sóng hiện tại.
 - C chưa duyệt hình thể sinh vật. D BLOCKED tới khi B và từng model C đạt.
 - E NOT TESTED GPU thật, tài khoản Owner trực tuyến, đánh giá âm thanh bằng tai. Không bổ sung âm thanh chưa rõ nguồn.
 - Xem ASSETS.csv. Bước kế là kiểm hình học và nhịp sóng khi cố định rồi thả tàu.
-- A2 PASS Harbor và Emerald. Khi bật giảm chuyển động, sau khi buộc dây sẽ trở về tư thế đóng. Chế độ thường vẫn chạy đầy đủ.
+- A2 PASS cả năm rương trên 607cd26. Khi bật giảm chuyển động, sau khi buộc dây sẽ trở về tư thế đóng. Chế độ thường vẫn chạy đầy đủ.
 - B thử nghiệm riêng labs/sea.html dùng một camera, một bộ đệm độ sâu và 19 cột gỗ chung gốc với boong, mạn, tay vịn và rương tùy chọn.
 - B sửa lỗi vân lặp theo màn hình bằng tọa độ theo mét. Chưa duyệt đường chân trời và vùng tiếp xúc. Chưa thay nền của trang chính.
 - C thử nghiệm riêng labs/creature.html. Dùng lại rig V25, sửa UV cánh để loại màu mỏ. Anaconda có lưới và vật liệu riêng, giới hạn độ cong theo chiều dài.
 - C PASS nạp GLB bằng Three GLTFLoader, 16.185 đỉnh, màu 2048×384, normal và roughness, 25 tư thế, clip Pass 3 giây. Đây là morph animation.
 - C chưa đạt chuẩn ảnh. Mắt, vảy, nếp màng cánh, gốc vây và chuyển động trên đất cần kiểm riêng. Không ghép mẫu mới vào cảnh chính.
 - Không phát sinh phí dịch vụ hay tải model ngoài. Nguồn tạo model và xuất tệp nằm trong labs.
+- PASS Chromium 158.0.8127.0 SwiftShader Linux, 390×844 DPR 2, mobile, giảm chuyển động. Mở, lật đi và về, zoom, reset, đóng. Không đổi UUID trong mỗi lượt, dây về 0, GL không báo lỗi.
+- PASS đảo hướng 1→3→4 ở chế độ thường. Sáu lượt qua lại 0↔4 tái dùng hai UUID. 44 geometry, 55 texture ở renderer rương. Chưa đo toàn bộ VRAM.
+- FAIL tốc độ 607cd26. Trong chuỗi 0→1→2→3→4→0, phản hồi DOM 2–20 ms, callback khung kế 31,7–249,8 ms, chờ cả sách 15,2–58,3 giây. Bộ đo có tải đồng thời.
+- Emerald 58,335 giây gồm 15 long task, 126 lần bufferData với tổng 101.009.722 byte đối số. Chưa quy toàn bộ thời gian cho GPU. Ưu tiên trace dựng và tải buffer Emerald.
+- Chưa có P95 đáng tin cậy của GPU thật. Kiểm tải lần đầu và đọc đủ 5 bằng tests/five-books.cjs. Trang công khai và dữ liệu online chưa thay đổi.
