@@ -6,7 +6,12 @@ audio-111,AUDIO_ASSET_MANIFEST.json,0595f82,AUDIO_LICENSES.md,retained-bytes,,,,
 plate-1..5,public/images/world-*.webp,0595f82,project,retained,px,,,,
 snake-whale,src/engine3d/wildlife.ts,0595f82,project,unapproved,m,Y,path-loft,swim-dive,range-culling
 pterosaur-eagle-gull-tropic,src/engine3d/wildlife.ts,0595f82,project,unapproved,m,Y,wing-surface,flight,range-culling
-ship-Harbor,labs/ship.ts,26.1-r2,original-project,lab-only,m,Y,rigid-root,heave-pitch-roll,19-instanced-balusters
-ocean-Harbor,labs/sea.ts,26.1-r3,project,lab-only,m,Y,Gerstner,impact,160x100
-Eunectes,labs/anaconda.ts,26.1-r2,original-project,lab-only,m,Y,constrained-loft,Pass-3s-25-morph-keys,248x64
+ship-Harbor,labs/ship.ts,26.2,original-project,lab-only,m,Y,rigid-root,heave-pitch-roll,19-instanced-balusters
+ocean-Harbor,labs/sea.ts,26.2,project,lab-only,m,Y,Gerstner,impact,160x100
+Eunectes,labs/anaconda.ts,26.2,original-project,lab-only,m,Y,constrained-loft,Pass-3s-25-morph-keys,248x64
 creature-UV,src/engine3d/wildlife.ts,26.1-r2,project,wing-UV-corrected,m,Y,wing-surface,flight,range-culling
+Hawser-lantern,labs/rigging.ts,26.2,original-project,lab-only,m,Y,shipRoot,light-flicker,merged-strands
+Pteranodon,labs/anatomy.ts,26.2,original-project,lab-only,m,Y,wing-loft,Pass-3s-25-morph-keys,7095-vertices
+Humpback,labs/anatomy.ts,26.2,original-project,lab-only,m,Y,path-loft,Pass-3s-25-morph-keys,9075-vertices
+Eagle,labs/plumage.ts,26.2,original-project,lab-only,m,Y,wing-guide,Pass-3s-25-morph-keys,6647-vertices
+Gull-tropic,labs/performance.ts,26.2,project,lab-only,m,Y,wing-surface,Pass-3s-25-morph-keys,1817-vertices

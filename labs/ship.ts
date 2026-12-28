@@ -3,6 +3,8 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {makeWood,makeMetal,makeCloth} from '../src/engine3d/materials'
 import {rail} from '../src/engine/ocean'
 
+import {hawser,lantern} from './rigging'
+
 export const floor=.56
 export function ship(){
  const root=new T.Group()
@@ -28,7 +30,7 @@ export function ship(){
    add(group)
  }
  // Continuous cambered timbers. Map grain by arc length, independently of viewport.
- function beam(y:number,width:number,height:number,mat:T.Material){
+ function beam(y:number,width:number,height:number,mat:T.Material,batch=false){
    const g=new T.BoxGeometry(18,height,width,108,1,1)
    const a=g.attributes.position,uv=g.attributes.uv
    for(let i=0;i<a.count;i++){
@@ -37,12 +39,29 @@ export function ship(){
      uv.setX(i,uv.getX(i)*9)
    }
    g.computeVertexNormals()
+   if(batch)return g
    const m=new T.Mesh(g,mat);m.position.y=y;add(m)
  }
- beam(-.17,.25,1.47,wood)
+ // A dark backing seals plank joints, including the submerged ones.
+ const pitch=.245
+ beam(-.17,.235,1.47,wood)
+ const plank=beam(0,.25,pitch-.005,wood,true)!
+ const uv=plank.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*.42)
+ repeat('strakes',plank,wood,6,j=>{
+   matrix.position.set(0,.565-(j+.5)*pitch,-.012)
+ })
+ repeat('clinch bolts',new T.SphereGeometry(.021,10,6),iron,114,j=>{
+   const x=(j%19-9)*.94
+   matrix.position.set(x,.565-(Math.floor(j/19)+.5)*pitch,-rail(x)-.012)
+   matrix.scale.z=.57
+ })
  beam(.619,.315,.133,wood);beam(.682,.313,.016,bronze)
  beam(1.46,.29,.14,wood);beam(1.423,.299,.019,bronze)
- repeat('teak',new RoundedBoxGeometry(8,.09,.34,2,.009),wood,51,j=>{
+ const board=new RoundedBoxGeometry(8,.09,.34,2,.009)
+ const grain=board.attributes.uv
+ for(let j=0;j<grain.count;j++)grain.setXY(j,grain.getX(j)*2.3,grain.getY(j)*.29)
+ repeat('teak',board,wood,51,j=>{
    const x=(j-25)*.343
    matrix.position.set(x,floor-.045,-rail(x)+4.075)
    matrix.rotation.y=Math.PI/2
@@ -75,7 +94,8 @@ export function ship(){
    }
    line.push(new T.Vector3(x-.34,.76,z+.35),new T.Vector3(x-.57,.604,z+.55),
      new T.Vector3(x-.66,.598,z+1.4),new T.Vector3(x-.97,.598,z+3))
-   add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line),360,.033,9),rope))
+   add(new T.Mesh(hawser(line),rope))
  }
- return root
+ const light=lantern(root,-2.82,1.778,-rail(-2.82)+.145,bronze)
+ return {root,light}
 }

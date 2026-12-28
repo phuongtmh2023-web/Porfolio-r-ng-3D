@@ -2,22 +2,16 @@
 
 - Gốc Git 0595f82 trên v25.0-living-world. Nhánh thử v26.1-modular-repair. Không đổi main hay website.
 - A PASS ca cô lập tests/carousel.cjs trên Chromium SwiftShader, 390×844 DPR 2, giảm chuyển động, chặn riêng book.load.
-- Trước FAIL. Sau 13 giây chờ, tiêu đề 05 nhưng world và slot vẫn là 0. Sau sửa cả ba cùng trỏ 4, nút mở chờ sách.
-- Nhả chặn trả về [4,4,4] cho cảnh, sách và rương ở cả hai bản. Đây là thử quan hệ phụ thuộc, không phải FPS.
 - src/App.tsx và engine/director.ts chỉ công bố lựa chọn thắng. Hợp đồng sẵn sàng tách làm hai giai đoạn.
 - engine3d/heroes.ts tách biên dịch. engine3d/book.ts hủy lượt cũ. Bỏ ảnh thay rương trung tâm khi khởi động.
-- PASS kiểm kiểu, build, 13 kiểm tra máy chủ và nội dung. PASS offline một sách, lật, zoom, trở về, giải mã 38 ảnh và không gọi mạng.
 - A PARTIAL. Rương bên vẫn là ảnh. Chưa chứng nhận tốc độ và tính đồng nhất toàn carousel.
 - B FAIL bản chính còn boong trong ảnh. Đang dựng thử mạn thật và dùng trường sóng hiện tại.
 - C chưa duyệt hình thể sinh vật. D BLOCKED tới khi B và từng model C đạt.
 - E NOT TESTED GPU thật, tài khoản Owner trực tuyến, đánh giá âm thanh bằng tai. Không bổ sung âm thanh chưa rõ nguồn.
-- Xem ASSETS.csv. Bước kế là kiểm hình học và nhịp sóng khi cố định rồi thả tàu.
 - A2 PASS cả năm rương trên 607cd26. Khi bật giảm chuyển động, sau khi buộc dây sẽ trở về tư thế đóng. Chế độ thường vẫn chạy đầy đủ.
 - B thử nghiệm riêng labs/sea.html dùng một camera, một bộ đệm độ sâu và 19 cột gỗ chung gốc với boong, mạn, tay vịn và rương tùy chọn.
 - B sửa lỗi vân lặp theo màn hình bằng tọa độ theo mét. Chưa duyệt đường chân trời và vùng tiếp xúc. Chưa thay nền của trang chính.
 - C thử nghiệm riêng labs/creature.html. Dùng lại rig V25, sửa UV cánh để loại màu mỏ. Anaconda có lưới và vật liệu riêng, giới hạn độ cong theo chiều dài.
-- C PASS nạp GLB bằng Three GLTFLoader, 16.185 đỉnh, màu 2048×384, normal và roughness, 25 tư thế, clip Pass 3 giây. Đây là morph animation.
-- C chưa đạt chuẩn ảnh. Mắt, vảy, nếp màng cánh, gốc vây và chuyển động trên đất cần kiểm riêng. Không ghép mẫu mới vào cảnh chính.
 - Không phát sinh phí dịch vụ hay tải model ngoài. Nguồn tạo model và xuất tệp nằm trong labs.
 - PASS Chromium 158.0.8127.0 SwiftShader Linux, 390×844 DPR 2, mobile, giảm chuyển động. Mở, lật đi và về, zoom, reset, đóng. Không đổi UUID trong mỗi lượt, dây về 0, GL không báo lỗi.
 - PASS đảo hướng 1→3→4 ở chế độ thường. Sáu lượt qua lại 0↔4 tái dùng hai UUID. 44 geometry, 55 texture ở renderer rương. Chưa đo toàn bộ VRAM.
@@ -27,3 +21,8 @@
 - Khung rương đầu 161→58 draw calls, 3998818→2923914 tam giác gửi đi, bufferData 101005114→87806014 byte đối số. Giữ hình học rêu.
 - FAIL nhịp khung. Khoảng rAF dài nhất 16347→13873 ms. Lần thăm dò khác đã thấy chờ tăng, chưa chứng minh giảm ổn định. Không có GPU timer thật hay FPS iPhone.
 - PASS mở và đóng Emerald, không lỗi GL, 14 kiểm thử Node, build và xuất HTML. Tiếp theo đối chiếu trên GPU thật, ưu tiên thời gian chờ render đầu.
+- A3 PASS 93366a8 trên GitHub Actions. Kiểm cục bộ 0→1→2→3→4→0, mở, lật, zoom và đóng đủ năm sách. UUID giữ trong từng lượt, về 0 sau khi bị loại khỏi cache có thể dựng lại.
+- B PARTIAL labs/ship.ts, rigging.ts, spume.ts et tide.ts sous OPEN_SEA. Sáu hàng ván, dây ba tao, đèn, camera sát mạn, bọt theo dòng và lọc gợn xa. Chưa duyệt hình ảnh mọi góc máy.
+- C PARTIAL anaconda.ts, anatomy.ts, plumage.ts. Sửa vảy và mặt, màng cánh và vây, lông đại bàng. Cần tinh chỉnh khớp vai, mắt, lông và thử tiếp xúc trong môi trường.
+- PASS xuất và nạp lại 6 GLB bằng tests/lab-qa.cjs và tests/encounters.cjs. 25 mẫu trong 3 giây, hình học biến dạng. Chưa phải rig xương hay chu kỳ hoàn chỉnh.
+- Tệp thử riêng, chưa đưa lên website. Tiếp theo kiểm Emerald và thời gian khựng trên GPU thật trước khi tích hợp.

@@ -20,31 +20,52 @@ function skin(){
    const dx=(u-center)/(.009+.004*hash(n+7))
    for(let j=0;j<h;j++){
      const v=j/h,k=4*(i+j*w),a=abs(v-.5),noise=hash(i+j*w)
-     const row=v*48,theta=tau*(u*226+.5*Math.floor(row)+.29*cos(tau*row))
-     const sheen=.94+.045*cos(theta)+.04*sin(tau*row)+.06*noise+.07*sin(u*168+sin(v*28))
-     const belly=smooth((a-.276)/.089)
-     let r=86+129*belly,g=88+106*belly,b=44+86*belly
-     const blotch=dx*dx+((v-.48-.12*(hash(n+6)-.5)+.012*sin(740*u))/.12)**2
-     if(u>.057&&blotch<.88+.12*sin(v*67)+noise*.065){r=23;g=25;b=16}
-     const ring=((u-center+.001*sin(v*64))/.011)**2+((a-.242)/.051)**2
-     if(u>.056&&ring<1){r=31;g=28;b=17;if(ring<.43){r=178;g=134;b=63}}
-     let bump=.16,polish=.43+.28*noise
-     if(u<.06){
+     // Staggered scale plates. The snout has larger, flatter shields.
+     const neck=smooth((u-.033)/.033)
+     const row=v*48+.12*sin(260*u)
+     const dy=row-Math.floor(row)-.5
+     const phase=172*u+8*max(0,u-.06)+.5*Math.floor(row)+.18*cos(38*v)
+     const rx=phase-Math.floor(phase)-.5
+     const rim=smooth((rx+.95*dy*dy-.26)/.24)
+     const patina=sin(u*115+3*sin(26*v))*sin(v*57+sin(217*u))
+     const sheen=.99+.08*patina+.047*noise-.23*rim*(.43+.57*neck)
+     const belly=smooth((a-.267+.006*sin(480*u))/.097)
+     let r=87+129*belly,g=88+107*belly,b=46+86*belly
+     const blotch=dx*dx+((v-.5-.092*(hash(n+6)-.5)+.009*sin(740*u))/(.105+.032*hash(n+4)))**2
+     const spots=smooth((u-.061)/.012)*smooth((1+.12*sin(v*67)+.09*patina-blotch)/.18)
+     r-=spots*67;g-=spots*66;b-=spots*32
+     const ring=((u-center+.001*sin(v*64))/(.009+.003*hash(n+3)))**2+((a-.242+.01*sin(n*3.8))/.044)**2
+     if(u>.061&&ring<1.1){
+       const ink=smooth((1.1-ring)*6),sand=smooth((.51-ring+.07*patina)*8)
+       r+=(26+119*sand-r)*ink;g+=(25+85*sand-g)*ink;b+=(15+38*sand-b)*ink
+     }
+     let bump=.17+.14*neck,polish=.41+.19*noise+.11*rim+.06*patina
+     if(u<.066){
        const line=abs(a-lip(u))
-       if(a>.164&&a<.242&&u>.016+.006*cos(18*a)){r=57;g=42;b=23}
-       if(a>.206&&a<.244&&u>.02+.005*cos(17*a)){r=187;g=102;b=43}
-       if(line<.006&&u<.045){r=34;g=21;b=13}
-       const d=((u-.021)/.0038)**2+((a-.15)/.032)**2
-       if(d<1.35){
-         r=37;g=28;b=10
-         if(d<.89){r=180+47*noise;g=118+54*noise;b=32}
-         if(d<.33){r=7;g=8;b=5}
-         bump=.015;polish=.19
+       const extent=smooth((u-.018)/.009)*smooth((.066-u)/.016)
+       const temple=.153+.06*smooth((u-.019)/.021)-.016*smooth((u-.043)/.016)
+       const band=extent*gaussian((a-temple)/.038)
+       const rust=extent*gaussian((a-temple-.022-.003*patina)/(.008+.012*extent))
+       r+=85*rust-54*band;g+=18*rust-62*band;b-=26*band
+       const mouth=smooth((.05-u)/.013)*gaussian(line/.006)
+       r*=1-.79*mouth;g*=1-.85*mouth;b*=1-.84*mouth
+       const ex=(u-.021)/.00245,ey=(a-.15)/.023
+       const d=ex*ex+ey*ey
+       if(d<2.3){
+         const shadow=smooth((2.3-d)/1.2)
+         r+=(32-r)*shadow;g+=(26-g)*shadow;b+=(13-b)*shadow
+         if(d<.89){
+           const stria=sin(43*Math.atan2(ey,ex))*.11+.33*noise+.67
+           r=153*stria;g=97*stria;b=38*stria
+         }
+         if(d<.39){r=7;g=8;b=5}
+         bump=.01;polish=.13
        }
-       if(((u-.0057)/.0016)**2+((a-.092)/.016)**2<1){r=12;g=12;b=8}
+       const pit=((u-.0057)/.0014)**2+((a-.092)/.013)**2
+       if(pit<1.35){r=12+pit*11;g=12+pit*10;b=9+pit*6}
      }
      albedo.set([r*sheen,g*sheen,b*sheen,255],k)
-     relief.set([128+125*bump*sin(theta),128+89*bump*sin(tau*row)*cos(theta),248,255],k)
+     relief.set([128+153*bump*(2*rx-rim),128+149*bump*dy*(1+rim),248,255],k)
      rough.set([255,255*polish,255,255],k)
    }
  }
@@ -86,13 +107,13 @@ export class Anaconda {
      const width=p[1]+(q[1]-p[1])*t,height=p[2]+(q[2]-p[2])*t
      for(let j=0;j<=cols;j++){
        const k=2*(i*(cols+1)+j),v=j/cols,a=abs(v-.5)
-       const socket=gaussian((u-.021)/.0045)*gaussian((a-.15)/.038)
+       const socket=gaussian((u-.021)/.0034)*gaussian((a-.15)/.029)
        const nose=gaussian((u-.0057)/.002)*gaussian((a-.092)/.02)
        const crease=gaussian((a-lip(u))/.01)*(1-smooth((u-.035)/.012))
        const brow=gaussian((u-.022)/.008)*gaussian((a-.128)/.058)
        const dorsal=cos(tau*a),jaw=1-smooth(u/.06)
-       this.local[k]=sin(tau*v)*(width+.014*socket-.012*crease)
-       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.019*socket+.021*brow-.012*nose
+       this.local[k]=sin(tau*v)*(width+.011*socket-.009*crease)
+       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.014*socket+.014*brow-.012*nose
      }
    }
  }

@@ -107,6 +107,9 @@ void main(){
 `
 export const oceanFS=screenMask+`
 uniform sampler2D surface;
+#ifdef OPEN_SEA
+uniform sampler2D spume;
+#endif
 uniform vec3 deepColor;
 uniform vec3 lightColor;
 uniform vec3 sun;
@@ -126,10 +129,20 @@ void main(){
  vec2 u=at*vec2(6.7,9.5)-vec2(.88*drift,-2.7*time);
  float a=sin(u.x+u.y+.44*sin(u.y*1.57));
  float b=cos(2.31*u.y-.88*u.x-1.31*time);
+ #ifdef OPEN_SEA
+   // Suppress subpixel normal oscillations in the distance.
+   vec2 span=fwidth(u);
+   float resolved=1.-smoothstep(.8,3.,span.x+2.31*span.y);
+   a*=resolved;b*=resolved;
+ #endif
  float grain=a*.61+b*.39;
  vec2 slope=field.xy+vec2(a,b)*(.029-.019*depth);
  vec3 normal=normalize(vec3(-slope.x,1.,slope.y));
- vec3 view=normalize(vec3(-at.x,eye-field.z,at.y+6.));
+ #ifdef OPEN_SEA
+   vec3 view=normalize(cameraPosition-vec3(at.x,field.z,-at.y));
+ #else
+   vec3 view=normalize(vec3(-at.x,eye-field.z,at.y+6.));
+ #endif
  float fresnel=.025+.975*pow(1.-clamp(dot(normal,view),0.,1.),5.);
  float rough=.32+.08*grain+.16*abs(field.z);
  float lightPath=exp(-pow(abs(uv.x-sun.x)*sun.y,2.));
@@ -151,6 +164,16 @@ void main(){
  float foam=smoothstep(.165,.26,detail.x+.036*grain)*smoothstep(.06,.14,length(slope)+.04);
  foam+=.32*smoothstep(.185,.25,detail.y+.048*grain);
  foam+=smoothstep(.025,.20,detail.z)*(.70+.23*grain);
+ #ifdef OPEN_SEA
+   // Break up the crest as it drains. The contact term comes from
+   // displaced water, never a line at a constant height on the rail.
+   vec2 flow=at*vec2(.76,.97)+.21*slope-vec2(.062*drift,-.083*time);
+   float density=texture2D(spume,flow).r;
+   density+=.5*texture2D(spume,flow*2.8+vec2(.029*time,0.)).r;
+   float coverageFoam=smoothstep(.73,.91,density+.052*min(1.,foam));
+   foam=min(foam,1.1)*(.12+.88*coverageFoam);
+   col+=vec3(.21,.31,.37)*fresnel*(.19+.11*grain);
+ #endif
  col=mix(col,vec3(.85,.89,.86),min(.64,foam*.82)*(1.-.34*depth));
  float agitation=detail.z+.08*max(.0,detail.x-.1);
  col+=moon*vec3(.02,.27,.36)*smoothstep(.02,.12,agitation)*smoothstep(-.4,.71,grain);

@@ -1,7 +1,9 @@
+import {plumage} from './plumage'
+import {flightRig,humpbackRig} from './anatomy'
 import './lab.css'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
-import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
+import {exportPerformance} from './performance'
 import {ocean} from '../src/engine/ocean'
 import {prepared,encounter,Flyer,Marine,type Kind} from '../src/engine3d/wildlife'
 import {Anaconda} from './anaconda'
@@ -47,7 +49,7 @@ motion.onclick=()=>{paused=!paused;label()};label()
 time.oninput=()=>{t=start+(stop-start)*time.valueAsNumber/100}
 function frame(){
  const scale=Math.max(1,1/camera.aspect)
- const span=marine?1:.63
+ const span=marine?1:kind==='pterosaur'?.82:.63
  if(close)camera.position.set(-.78,.34,.86).multiplyScalar(scale)
  else camera.position.set(-2,7.2,11.4).multiplyScalar(scale*span)
  orbit.target.set(0,0,0);orbit.update()
@@ -88,61 +90,25 @@ function startRig(){
    map.flipY=false;map.wrapT=old.wrapT;map.offset.copy(old.offset);map.repeat.copy(old.repeat)
    o.material.normalMap=map
  })
+ const articulate=kind==='eagle'?plumage(asset as T.Group):kind==='pterosaur'?flightRig(asset as T.Group):kind==='whale'?humpbackRig(asset as T.Group):null
  scene.add(asset)
  const save=document.querySelector<HTMLButtonElement>('#export')!
- if(snake)save.textContent='GLB chuyển động'
+ save.textContent='GLB chuyển động'
  save.onclick=async()=>{
    paused=true;label();save.disabled=true
-   let copy:T.Mesh|undefined
-   const animations:T.AnimationClip[]=[]
    try{
-     if(snake&&swimmer){
-       // Bake a finite performance, not a reset-to-start loop. Each key is a
-       // complete constrained pose. Reuse a single index, UV set and material.
-       const material=snake.mesh.material.clone()
-       material.metalnessMap=material.roughnessMap
-       material.metalness=0
-       const geometry=snake.mesh.geometry.clone()
-       const positions:T.BufferAttribute[]=[],normals:T.BufferAttribute[]=[]
-       const samples=25,times=[],weights=[]
-       const from=Math.min(62,t)
-       for(let j=0;j<samples;j++){
-         const age=from+j/8
-         const path=swimmer.pose(age,encounter(world,age).travel)
-         snake.pose(path)
-         const g=snake.mesh.geometry
-         const v=g.getAttribute('position') as T.BufferAttribute
-         const n=g.getAttribute('normal') as T.BufferAttribute
-         positions.push(v.clone());normals.push(n.clone())
-         times.push(j/8)
-         for(let k=0;k<samples;k++)weights.push(+(k===j))
-       }
-       geometry.morphAttributes={position:positions,normal:normals}
-       copy=new T.Mesh(geometry,material);copy.name='Eunectes'
-       copy.position.copy(asset.position);copy.quaternion.copy(asset.quaternion)
-       copy.morphTargetInfluences![0]=1
-       const track=new T.NumberKeyframeTrack('Eunectes.morphTargetInfluences',times,weights)
-       animations.push(new T.AnimationClip('Pass',3,[track]))
-       snake.pose(swimmer.pose(t,encounter(world,t).travel))
-     }
-     const glb=await new GLTFExporter().parseAsync(copy||asset,{binary:true,animations})
+     const glb=await exportPerformance(asset,kind,t,stop,pose)
      const link=document.createElement('a')
-     link.download=kind+(snake?'-pass.glb':'-pose.glb')
-     link.href=URL.createObjectURL(new Blob([glb as ArrayBuffer],{type:'model/gltf-binary'}))
+     link.download=kind+'-pass.glb'
+     link.href=URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'}))
      link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
    }finally{
-     copy?.geometry.dispose()
      save.disabled=false
    }
  }
  let prev=0
  const center=new T.Vector3()
- function draw(ms:number){
-   const dt=Math.min(.1,(ms-prev)/1000);prev=ms
-   if(!paused){
-     t+=dt;if(t>=stop)t=start
-     time.valueAsNumber=100*(t-start)/(stop-start)
-   }
+ function pose(t:number){
    ocean.advance(world,1000*t)
    if(swimmer){
      const {state,travel}=encounter(world,t)
@@ -166,6 +132,15 @@ function startRig(){
      asset.position.set(0,0,0);asset.rotation.y=0
      status.value=kind+' · '+t.toFixed(1)+' s'
    }
+   articulate?.()
+ }
+ function draw(ms:number){
+   const dt=Math.min(.1,(ms-prev)/1000);prev=ms
+   if(!paused){
+     t+=dt;if(t>=stop)t=start
+     time.valueAsNumber=100*(t-start)/(stop-start)
+   }
+   pose(t)
    orbit.update(dt)
    r.render(scene,camera)
    if(!document.body.dataset.ready)document.body.dataset.ready=kind

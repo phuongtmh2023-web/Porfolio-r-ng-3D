@@ -74,6 +74,6 @@ Giữ mã truy cập, tệp môi trường, dữ liệu cá nhân chưa duyệt 
 Chạy `npm run dev` rồi mở `/labs/sea.html` hoặc `/labs/creature.html` trên máy cục bộ. Cả hai trang thử độc lập với danh mục công khai.
 
 - Trong cảnh cảng, thử cố định tàu, tạo sóng, nhìn sát mạn rồi về boong và thêm rương Harbor.
-- Trong xưởng sinh vật, kéo để xoay, cuộn để phóng to, đổi ánh sáng và dùng thanh thời gian. Chỉ một loài được dựng mỗi lần. Anaconda xuất GLB chuyển động 3 giây. Những mẫu còn lại chỉ xuất tư thế.
+- Trong xưởng sinh vật, kéo để xoay, cuộn để phóng to, đổi ánh sáng và dùng thanh thời gian. Chỉ một loài được dựng mỗi lần. Mỗi mẫu xuất GLB chuyển động 3 giây từ vị trí chọn, gồm 25 tư thế nội suy.
 - Chạy `node labs/export.mjs` để tạo hai HTML tự chứa ở `dist/labs`. Các tệp thử này không chứa nội dung CMS.
-- Khi có Playwright Core và biến `CHROME_BIN`, sau khi build chạy `node tests/carousel.cjs` để kiểm tải sách chậm và `node tests/reversal.cjs` để kiểm đổi hướng. Sau khi xuất hai lab, chạy `node tests/lab-qa.cjs` để kiểm GLB.
+- Khi có Playwright Core và biến `CHROME_BIN`, sau khi build chạy `node tests/carousel.cjs` để kiểm tải sách chậm và `node tests/reversal.cjs` để kiểm đổi hướng. Sau khi xuất hai lab, chạy `node tests/lab-qa.cjs` và `node tests/encounters.cjs` để nạp lại và kiểm chuyển động cả sáu GLB. Dùng `node tests/emerald.cjs` để ghi thời gian chờ Emerald và số lệnh vẽ.

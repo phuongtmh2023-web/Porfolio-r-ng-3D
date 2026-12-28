@@ -1,4 +1,5 @@
 import './lab.css'
+import {spume} from './spume'
 import * as T from 'three'
 import {ocean,weather} from '../src/engine/ocean'
 import {Spray,oceanVS,oceanFS} from '../src/engine3d/tide'
@@ -11,7 +12,7 @@ async function run(){
  const renderer=new T.WebGLRenderer({antialias:true})
  document.body.append(renderer.domElement)
  const camera=new T.PerspectiveCamera(52,1,.08,220)
- const scene=new T.Scene(),root=ship()
+ const scene=new T.Scene(),{root,light}=ship()
  const key=new T.DirectionalLight(0xffd29b,3.8)
  key.position.set(4,5,-6)
  key.castShadow=true
@@ -36,7 +37,7 @@ async function run(){
  const coverage=new T.DataTexture(new Uint8Array([255,255,0,255]),1,1)
  coverage.needsUpdate=true
  const u={
-   surface:{value:surface},coverage:{value:coverage},waves:{value:ocean.waves},rings:{value:ocean.ripples},
+   spume:{value:spume()},surface:{value:surface},coverage:{value:coverage},waves:{value:ocean.waves},rings:{value:ocean.ripples},
    girth:{value:0},spine:{value:new Float32Array(28)},extent:{value:new T.Vector2()},
    crop:{value:new T.Vector4()},time:{value:0},moon:{value:0},eye:{value:2},density:{value:1},drift:{value:0},
    sun:{value:new T.Vector3(.79,6,.94)},deepColor:{value:new T.Color(.15,.28,.34)},lightColor:{value:new T.Color(1,.78,.53)}
@@ -82,7 +83,7 @@ async function run(){
    cargo.disabled=true
    const {Chest3D,CHEST_STYLES,DIM}=await import('../src/engine3d/chest')
    const chest=new Chest3D(CHEST_STYLES[0],0,true)
-   chest.root.position.set(0,floor+DIM.FOOT,1.92)
+   chest.root.position.set(0,floor+DIM.FOOT,1.4)
    chest.root.rotation.y=-.24
    const bounce=new T.DirectionalLight(0xffdaae,2.36)
    bounce.position.set(-3,3,4)
@@ -97,6 +98,7 @@ async function run(){
    root.rotation.set(amount*b.pitch/19,0,-amount*b.bank/23)
    camera.position.set(0,2.25+root.position.y*.61,6)
    camera.rotation.set(-.12+.32*root.rotation.x,0,.53*root.rotation.z)
+   light(ocean.seconds)
    u.time.value=ocean.seconds;u.drift.value=weather(0,ocean.seconds).drift
    if(outside){
      camera.position.set(.45,1.03,-3.04)
