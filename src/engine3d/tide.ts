@@ -2,30 +2,34 @@ import {audio} from '../engine/audio'
 import {spume} from './spume'
 import {Wildlife} from './wildlife'
 import * as T from 'three'
-import {ocean,horizon,drafts,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
-import {waterTexture,mask} from '../engine/shore'
-import {coastline} from '../engine/seaMotion'
+import {ocean,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
+import {ship} from '../../labs/ship'
+import {horizon,type SkyMotion} from '../../labs/horizon'
+import {passage} from '../../labs/passage'
 
-// Red is water, green is everything behind the deck including the sky.
-// Both mattes remain in the ship frame, independent of wave displacement.
-function textures(plate:HTMLImageElement,i:number){
- const matte=document.createElement('canvas');matte.width=1280;matte.height=720
- const g=matte.getContext('2d')!
- g.fillStyle='#000';g.fillRect(0,0,1280,720)
- g.fillStyle='#0f0';g.fill(coastline(plate,i).mask)
- g.fillStyle='#ff0';g.fill(mask(i))
- // Feather only the water side of the aperture. Never blur the post.
- g.save();g.clip(mask(i));g.strokeStyle='#0f0';g.lineJoin='round'
- for(const width of [12,8,5,3,1]){
-   g.lineWidth=width;g.globalAlpha=width===12?.16:.44;g.stroke(mask(i))
- }
- g.restore()
- const surface=new T.CanvasTexture(waterTexture(plate,i))
- const coverage=new T.CanvasTexture(matte)
- for(const t of [surface,coverage]){
-   t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter
- }
- return {surface,coverage}
+type Bank={scene:T.Scene,active?:Awaited<ReturnType<typeof passage>>}
+function releaseGroup(root:T.Object3D){
+ const resources=new Set<T.Texture|T.Material|T.BufferGeometry>()
+ root.traverse(o=>{
+   if(o instanceof T.InstancedMesh)o.dispose()
+   if(!(o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line))return
+   resources.add(o.geometry)
+   for(const m of Array.isArray(o.material)?o.material:[o.material]){
+     resources.add(m)
+     for(const value of Object.values(m))if(value instanceof T.Texture)resources.add(value)
+   }
+ })
+ resources.forEach(item=>item.dispose())
+}
+function textures(plate:HTMLImageElement,i:number,motion:SkyMotion){
+ const sky=horizon(plate,i,motion)
+ const canvas=document.createElement('canvas')
+ canvas.width=128;canvas.height=96
+ const [x,y,w,h]=[[710,490,54,44],[646,493,126,58],[876,518,29,38],[659,524,102,15],[435,436,96,63]][i]
+ canvas.getContext('2d')!.drawImage(plate,x,y,w,h,0,0,128,96)
+ const surface=new T.CanvasTexture(canvas)
+ surface.wrapS=surface.wrapT=T.MirroredRepeatWrapping
+ return {surface,sky}
 }
 export const screenMask=`
 uniform sampler2D coverage;
@@ -87,7 +91,7 @@ void main(){
  // A moving pressure ridge with a darker submerged core. Line segments
  // connect samples from the deformed back, so no separate wake mesh.
  contactShade=0.;
- if(girth>0.&&z<13.){
+ if(girth>0.&&z<19.){
    float ridge=0.;
    for(int j=0;j<6;j++){
      vec4 a=spine[j],b=spine[j+1];
@@ -156,7 +160,9 @@ void main(){
  #ifdef OPEN_SEA
    // Two scales sampled from the same open-water swatch in metres.
    vec2 st=at*vec2(.49,.83)+slope*.58+vec2(-.036*drift,.09*time);
-   vec3 base=texture2D(surface,st).rgb*.51+texture2D(surface,st*.581+vec2(.53,.09*time)).rgb*.49;
+   vec2 twist=mat2(.786,.618,-.618,.786)*st*.581;
+   vec3 base=texture2D(surface,st).rgb*.51+texture2D(surface,twist+vec2(.53,.09*time)).rgb*.49;
+   base=mix(base,deepColor,.48*smoothstep(12.,52.,at.y));
    base*=.82+.14*grain+.07*sin(st.y*5.+sin(st.x));
    // A single projected shoreline reflection. Slope controls the lookup,
    // with mip-filtered capillary detail instead of a second scene pass.
@@ -164,6 +170,7 @@ void main(){
    float ripple=texture2D(spume,current).r-.5;
    vec3 bounce=reflect(-view,normal);
    vec2 ray=vec2(.5+.69*bounce.x,abs(bounce.y)*.86);
+   ray.x+=.026*sin(1.61*at.x+.71*at.y-.4*time);
    ray+=vec2(.28,.65)*ripple;
    vec3 coastLight=sqrt(max(vec3(0.),texture2D(coast,clamp(ray,.005,.995)).rgb));
    base=mix(base,coastLight,clamp(.12+fresnel*.53+.23*ripple,.07,.68));
@@ -235,7 +242,7 @@ export class Spray{
    this.points=new T.Points(geo,mat);this.points.frustumCulled=false;this.points.renderOrder=6
    scene.add(this.points)
  }
- clear(){this.state.fill(0);this.last.fill(0);this.count=0}
+ clear(){this.cursor=0;this.state.fill(0);this.last.fill(0);this.count=0;this.points.visible=false}
  emit(x:number,z:number,power:number,n:number,dx=0,plumeY?:number){
    const y=plumeY??ocean.height(x,z),wind=windSign[ocean.world],spread=plumeY===undefined?power:power*.135
    for(let j=0;j<n;j++){
@@ -246,7 +253,7 @@ export class Spray{
      this.state[k+4]=(.57+this.random())*power
      const normal=Math.sin(angle)*spread*.78
      this.state[k+5]=z-rail(x)<.05?Math.abs(normal):normal
-     this.state[k+6]=ocean.time
+     this.state[k+6]=ocean.seconds
    }
  }
  update(low:boolean){
@@ -289,21 +296,25 @@ function rgb(hex:number){return new T.Color(hex).convertLinearToSRGB()}
 // The main renderer can leave a multi-million triangle chest asleep.
 // One shared transparent environmental pass serves all five territories.
 export class Tide{
- private r=new T.WebGLRenderer({alpha:true,powerPreference:'high-performance',antialias:false})
+ private r=new T.WebGLRenderer({alpha:true,powerPreference:'high-performance',antialias:true})
  private scene=new T.Scene()
+ private vessel=ship()
+ private banks=new Map<number,Bank>()
+ private disposed=false
+ private cover=new T.DataTexture(new Uint8Array([255,255,0,255]),1,1)
  private camera=new T.PerspectiveCamera(Math.atan(360/500)*360/Math.PI,1280/720,.1,220)
  private cache=new Map<number,ReturnType<typeof textures>>()
  private u={
    spume:{value:spume()},
    girth:{value:0},spine:{value:new Float32Array(7*4)},
-   coverage:{value:null as T.Texture|null},surface:{value:null as T.Texture|null},
+   seam:{value:0},coast:{value:null as T.Texture|null},coverage:{value:this.cover},surface:{value:null as T.Texture|null},
    crop:{value:new T.Vector4()},extent:{value:new T.Vector2()},eye:{value:2},
    waves:{value:ocean.waves},rings:{value:ocean.ripples},time:{value:0},drift:{value:0},
    sun:{value:new T.Vector3()},deepColor:{value:new T.Color()},lightColor:{value:new T.Color()},
    density:{value:1},moon:{value:0}
  }
- private water=new T.Mesh(new T.PlaneGeometry(1,1,108,76),new T.ShaderMaterial({
-   uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,depthWrite:false
+ private water=new T.Mesh(new T.PlaneGeometry(1,1,160,100),new T.ShaderMaterial({
+   uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,defines:{OPEN_SEA:1}
  }))
  private spray=new Spray(this.scene,this.u)
  private wildlife=new Wildlife(this.scene,this.u)
@@ -318,8 +329,21 @@ export class Tide{
  private previous=0
  low=false
  private lastDraw=0
+ private locked=false
  constructor(){
-   this.key.position.set(-3,5,3)
+   this.key.position.set(4,5,-6)
+   this.key.castShadow=true
+   Object.assign(this.key.shadow.camera,{left:-6,right:6,top:6,bottom:-6})
+   this.key.shadow.camera.updateProjectionMatrix()
+   this.key.shadow.mapSize.setScalar(1024)
+   this.key.shadow.normalBias=.01
+   this.r.shadowMap.enabled=true
+   this.r.shadowMap.type=T.PCFShadowMap
+   this.r.shadowMap.autoUpdate=false
+   this.cover.needsUpdate=true
+   this.scene.add(this.vessel.root)
+   this.vessel.root.add(this.camera)
+   this.fill.groundColor.setHex(0xaa7951)
    this.water.frustumCulled=false;this.water.renderOrder=1
    this.scene.add(this.water,this.key,this.fill)
    this.r.setClearColor(0,0)
@@ -330,20 +354,39 @@ export class Tide{
      this.meter=this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2')
    })
  }
- attach(host:HTMLElement,plate:HTMLImageElement,i:number){
+ attach(host:HTMLElement,plate:HTMLImageElement,i:number,motion:SkyMotion,still:boolean){
    if(this.world!==i){
+     const from=this.cache.get(this.world)?.sky
+     from?.blend(null)
+     this.banks.get(this.world)?.scene.removeFromParent()
      this.world=i;this.spray.clear()
-     const t=this.cache.get(i)??textures(plate,i)
+     this.u.girth.value=0
+     let bank=this.banks.get(i)
+     if(!bank){
+       const slot:Bank={scene:new T.Scene()}
+       this.banks.set(i,slot);bank=slot
+       void passage(i,slot.scene,this.u,this.spray).then(active=>{
+         if(this.disposed){releaseGroup(slot.scene);return}
+         slot.active=active
+         if(this.world===i)this.r.domElement.parentElement?.dispatchEvent(new Event('faunaready'))
+       }).catch(error=>console.warn('Encounter unavailable',error))
+     }
+     this.scene.add(bank.scene)
+     delete this.r.domElement.dataset.fauna
+     const t=this.cache.get(i)??textures(plate,i,motion)
+     t.sky.blend(still?null:from?.texture??null)
      this.cache.delete(i);this.cache.set(i,t)
      if(this.cache.size>2){
        const [key,old]=this.cache.entries().next().value!
-       old.surface.dispose();old.coverage.dispose();this.cache.delete(key)
+       old.surface.dispose();old.sky.texture.dispose();this.cache.delete(key)
      }
-     this.u.surface.value=t.surface;this.u.coverage.value=t.coverage
+     this.u.surface.value=t.surface;this.scene.background=this.u.coast.value=t.sky.texture
      this.u.deepColor.value.copy(rgb(tint[i]));this.u.lightColor.value.copy(rgb(gleam[i]))
      this.u.sun.value.fromArray(sun[i]);this.u.moon.value=+(i===4)
-     this.key.color.setHex(gleam[i]);this.key.intensity=i===4?1.45:2.3
-     this.key.position.x=(sun[i][0]-.5)*15
+     this.key.color.setHex([0xffd29b,0xe1fff2,0xffdc95,0xff7c4d,0xaacaff][i])
+     this.key.intensity=i===4?2.45:3.8
+     this.fill.intensity=i===4?.94:1.75
+     this.r.shadowMap.needsUpdate=true
      this.lastDraw=0
    }
    if(this.r.domElement.parentNode!==host)host.appendChild(this.r.domElement)
@@ -370,34 +413,55 @@ export class Tide{
  render(now:number,start:number,span:number,pixels:number,still:boolean){
    const i=this.world,b=ocean.hull,r=this.r,u=this.u
    this.sample(now)
-   if(!still&&this.low&&now-this.lastDraw<32)return
+   if(!still&&this.low&&now-this.lastDraw<32&&!this.locked)return
    this.lastDraw=now
-   const k=pixels/1280,w=Math.ceil(span*k),h=Math.round(720*k)
+   if(still&&!this.locked){
+     this.cache.get(i)!.sky.blend(null)
+     this.spray.clear()
+   }
+   this.locked=still
+   // Lower only the moving backdrop under sustained pressure. Book, text,
+   // chest and the still presentation keep their own native buffers.
+   const k=pixels/1280*(this.low&&!still?.82:1),w=Math.ceil(span*k),h=Math.round(720*k)
    if(r.domElement.width!==w||r.domElement.height!==h)r.setSize(w,h,false)
-   const camera=this.camera,heave=still?0:b.rise*.084,pitch=still?0:b.pitch*1.72
-   camera.position.set(0,drafts[i]+heave,6)
-   camera.rotation.z=still?0:-.008*b.bank
-   camera.setViewOffset(1280,720,start,360-horizon[i]-pitch,span,720)
-   u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(start-680,start+span-600)
+   const camera=this.camera,root=this.vessel.root
+   // Deck and camera share a rigid pose. The parent CSS transform provides
+   // the residual roll for both this view and the portfolio chest renderer.
+   root.position.y=still?0:b.rise/6.6
+   root.rotation.set(still?0:b.pitch/19,0,still?0:-b.bank/23)
+   camera.aspect=w/h
+   camera.fov=camera.aspect<1?55:48
+   camera.position.set(0,2.45,6)
+   camera.rotation.set(camera.aspect<1?-.17:-.14,0,0)
+   camera.updateProjectionMatrix()
+   const half=500*camera.aspect*Math.tan(camera.fov*Math.PI/360)
+   u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(-half-48,half+48)
+   u.seam.value=this.cache.get(i)!.sky.update(camera,ocean.seconds)
+   this.vessel.light(ocean.seconds)
    u.eye.value=camera.position.y;u.density.value=k
    u.drift.value=weather(i,ocean.seconds).drift;u.time.value=ocean.seconds
-   this.wildlife.update(i,start,start+span,this.low,still,this.spray)
-   this.spray.update(this.low)
+   this.wildlife.update(i,start,start+span,this.low,still,this.spray,true)
+   const active=this.banks.get(i)?.active
+   active?.update(still)
+   if(!still)this.spray.update(this.low)
    const gl=r.getContext() as WebGL2RenderingContext,e=this.meter
    const q=e&&++this.frame%8===0&&this.queries.length<3?gl.createQuery():null
    if(q)gl.beginQuery(e.TIME_ELAPSED_EXT,q)
    r.render(this.scene,camera)
    if(q){gl.endQuery(e.TIME_ELAPSED_EXT);this.queries.push(q)}
-   const mode=this.low?'adaptive':'native'
+   if(active&&r.domElement.dataset.fauna!==String(i))r.domElement.dataset.fauna=String(i)
+   const mode=this.low&&!still?'adaptive':'native'
    if(r.domElement.dataset.tide!==mode)r.domElement.dataset.tide=mode
  }
  dispose(){
    const gl=this.r.getContext() as WebGL2RenderingContext
    for(const q of this.queries)gl.deleteQuery(q)
-   this.u.spume.value.dispose()
+   this.disposed=true
+   this.cover.dispose();this.key.shadow.dispose();this.u.spume.value.dispose()
    this.wildlife.dispose()
-   this.cache.forEach(t=>{t.surface.dispose();t.coverage.dispose()})
-   this.scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();o.material.dispose()}})
+   this.banks.forEach(slot=>{slot.scene.removeFromParent();if(slot.active)releaseGroup(slot.scene)})
+   this.cache.forEach(t=>{t.surface.dispose();t.sky.texture.dispose()})
+   releaseGroup(this.scene)
    this.r.dispose();this.r.domElement.remove()
  }
 }

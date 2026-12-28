@@ -109,6 +109,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   const [hover, setHover] = useState(false);
   const [dir, setDir] = useState<Director | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const oceanHost = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const cineRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ x: 0, time:0, down: false, moved: false });
@@ -334,9 +335,12 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
         >
           {WORLDS.map((wd, i) => (
             <div key={wd.id} className="absolute inset-0" style={{ opacity: i === active ? 1 : 0, transition: reduced?"none":"opacity .68s ease-in-out" }}>
-              <LivingWorld index={i} id={wd.id} active={i===active} reduced={reduced} reading={reading} quality={quality}/>
+              <LivingWorld shared={oceanHost} index={i} id={wd.id} active={i===active} reduced={reduced} reading={reading} quality={quality}/>
             </div>
           ))}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" style={{transform:"scale(1.105)"}}>
+            <div ref={oceanHost} className="absolute inset-0" />
+          </div>
         </div>
 
         {WORLDS.map((wd, i) => (

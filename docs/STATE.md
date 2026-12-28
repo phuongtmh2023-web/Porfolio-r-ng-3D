@@ -33,3 +33,6 @@
 - Chưa tích hợp model lab vào portfolio. Bờ xa còn dùng ảnh, chưa kiểm hết hành vi hoặc GPU điện thoại. Cần duyệt khớp cánh, đường bơi, phản xạ và giao tàu trước tích hợp.
 
 V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and tail deformation, whale fins and anaconda skin.
+
+- V26.4 • Nhánh thử tích hợp cả năm cảnh. Dùng chung boong, 19 cột, mặt biển, sáu sinh vật và nguồn âm hiện có. Nền xa vẫn lấy từ ảnh. Không thay máy chủ dữ liệu, quyền chỉnh sửa hay bản công khai.
+- Bộ kiểm tra background đợi khung hình đã có model, kiểm tra 3 khổ màn hình × 5 nền. Thử nghiệm Chromium SwiftShader không xác nhận 60 FPS trên điện thoại.

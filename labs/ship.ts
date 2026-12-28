@@ -64,7 +64,9 @@ export function ship(){
  repeat('teak',board,wood,51,j=>{
    const x=(j-25)*.343
    matrix.position.set(x,floor-.045,-rail(x)+4.075)
-   matrix.rotation.y=Math.PI/2
+   // Alternate the sawn ends so adjacent planks do not repeat the same grain.
+   matrix.rotation.y=j%3===1?-Math.PI/2:Math.PI/2
+   matrix.position.z-=.07*(.5+.5*Math.sin(j*31.78))
  })
  const profile=[[0,0],[.147,0],[.15,.055],[.13,.064],[.13,.103],[.095,.111],
    [.089,.15],[.109,.23],[.117,.32],[.114,.39],[.097,.47],[.073,.544],

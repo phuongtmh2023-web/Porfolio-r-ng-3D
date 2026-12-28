@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {encounter,Flyer,Marine,prepared,type Kind} from '../src/engine3d/wildlife'
+import {audio} from '../src/engine/audio'
 import {ocean} from '../src/engine/ocean'
 import type {Spray} from '../src/engine3d/tide'
 import {prepareAnaconda} from './anaconda'
@@ -8,19 +9,21 @@ import {breath} from './breath'
 import {plumage} from './plumage'
 
 const birds:Kind[]=['gull','tropic','eagle','pterosaur']
+const arrival=[12,22,7,9,15.3]
 const peak=[6,34.1,4.7,6,15.3]
 type Uniforms=Record<string,T.IUniform>
-export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray:Spray){
+export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray:Spray,status?:HTMLOutputElement|null){
+ const deck=status===undefined,offshore=deck?3.2:0
  const snake=world===1,whale=world===4
  const skins:Kind[]=whale?['whale','fin']:snake?['snake','tropic']:[birds[world]]
  while(!skins.every(prepared))await new Promise<void>(r=>setTimeout(r,15))
- const swimmer=snake||whale?new Marine(snake,uniforms):null
+ const swimmer=snake||whale?new Marine(snake,uniforms,offshore):null
  const serpent=snake?await prepareAnaconda():null
  const bird=whale?null:new Flyer(birds[world],uniforms)
  const asset=serpent?.mesh??swimmer?.group
  const mist=whale?breath(scene):null
  const focus=new T.Vector3()
- const status=document.querySelector('output')!
+ let state=""
  if(asset)scene.add(asset)
  if(bird)scene.add(bird.group)
  for(const root of [bird?.group,asset]){
@@ -45,28 +48,30 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
    last=blow=wake=-1
    spray.clear()
  }
- function update(){
-   const age=ocean.seconds+offset
+ function update(still=false){
+   const age=deck?ocean.elapsed+arrival[world]:ocean.seconds+offset
    if(bird){
-     bird.update(world,age,spray,-1e4,1e4)
+     bird.update(world,age,spray,-1e4,1e4,deck,still)
      const g=bird.group
-     g.position.y*=.38
-     if(world===0||world===1)g.position.x*=.63
+     if(!deck){
+       g.position.y*=.38
+       if(world===0||world===1)g.position.x*=.63
+     }
      flex?.(age)
      focus.copy(g.position)
    }
    uniforms.girth.value=0
    if(!swimmer||!asset){
-     status.value=['Hải âu','','Đại bàng','Pteranodon'][world]
+     if(status)status.value=['Hải âu','','Đại bàng','Pteranodon'][world]
      return
    }
    const event=encounter(world,age)
-   status.value=(snake?'Anaconda':'Cá voi')+' · '+event.t.toFixed(1)+' s'
+   if(status)status.value=(snake?'Anaconda':'Cá voi')+' · '+event.t.toFixed(1)+' s'
    asset.visible=event.visible
    if(!event.visible){mist?.(event.t);last=-1;return}
    const points=swimmer.pose(event.t,event.travel)
    mist?.(event.t,points[16])
-   if(serpent)serpent.pose(points,water)
+   if(serpent)serpent.pose(points,water,offshore)
    else{swimmer.bendDry();fins!()}
    const head=points[0]
    focus.copy(points[snake?7:22])
@@ -88,7 +93,12 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
      spine[k+3]=r
      if(spine[k+2]>0)uniforms.girth.value=radius
    }
-   if(last>=0&&age>last&&age-wake>.28){
+   if(deck&&!still&&event.state!==state){
+     state=event.state
+     if(['BLOW','SURFACE','DIVE','ENTER_WATER'].includes(state))
+       audio.environmentCue(state==='BLOW'?'spout':'swim',head.x,-head.z,snake?.58:1)
+   }
+   if(!still&&last>=0&&age>last&&age-wake>.28){
      const speed=Math.min(3,head.distanceTo(previous)/(age-last))
      for(const k of [0,8,16]){
        if(spine[k+2]<.18)continue
@@ -100,7 +110,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
      }
      wake=age
    }
-   if(whale&&event.state==='BLOW'&&age-blow>.065){
+   if(!still&&whale&&event.state==='BLOW'&&age-blow>.065){
      const p=points[16]
      spray.emit(p.x,-p.z,5.75-(event.t-15)*1.65,19,-.28,p.y+.62)
      blow=age

@@ -18,7 +18,7 @@ const phaseTable=Float32Array.from({length:4096},(_,j)=>random(j))
 const n=(j:number)=>phaseTable[j&4095]
 type G=CanvasRenderingContext2D
 type Point=[number,number]
-import {area,waterTexture} from '../engine/shore'
+import {area} from '../engine/shore'
 const sprites=new Map<string,HTMLCanvasElement>()
 function sprite(color:string,haze=false){
   const key=color+Number(haze)
@@ -520,13 +520,14 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
   g.restore()
 }
 
-export function LivingWorld({index,id,active,reduced:still,reading=false,quality='balanced'}:{
-  index:number,id:number,active:boolean,reduced:boolean,reading?:boolean,
+export function LivingWorld({shared,index,id,active,reduced:still,reading=false,quality='balanced'}:{
+  shared?:React.RefObject<HTMLDivElement|null>,index:number,id:number,active:boolean,reduced:boolean,reading?:boolean,
   quality?:'ultra'|'high'|'balanced'|'performance'|'mobile'
 }){
   const ref=useRef<HTMLCanvasElement>(null)
   const source=useRef<HTMLImageElement>(null)
-  const waterHost=useRef<HTMLDivElement>(null)
+  const localHost=useRef<HTMLDivElement>(null)
+  const waterHost=shared??localHost
   const previous=useRef(0)
   useEffect(()=>{
     const im=source.current
@@ -534,7 +535,7 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     // Do plate readbacks away from selection and outside animation callbacks.
     const timer=setTimeout(()=>{
       if(!im.isConnected||im.naturalWidth!==1280)return
-      const prep=()=>{if(im.isConnected){coastline(im,index);waterTexture(im,index)}}
+      const prep=()=>{if(im.isConnected){coastline(im,index)}}
       if(window.requestIdleCallback)window.requestIdleCallback(prep)
       else prep()
     },2100+index*1350)
@@ -594,11 +595,19 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
       if(!failed&&im.naturalWidth===1280&&waterHost.current&&!localSource){
         try{
           const pass=seaPass()
-          pass.attach(waterHost.current,im,index)
+          pass.attach(waterHost.current,im,index,motion,stop)
+          waterHost.current.style.visibility="visible"
           pass.render(now,startX,view,fullWidth,stop)
-          if(pass.low&&!stop)fps=24
-        }catch(error){failed=true;console.warn('Water pass unavailable',error)}
+          c.style.visibility='hidden'
+          if(!stop)handle=nextFrame(frame)
+          return
+        }catch(error){
+          failed=true
+          waterHost.current.style.visibility='hidden'
+          console.warn('Water pass unavailable',error)
+        }
       }
+      c.style.visibility='visible'
       const period=1000/fps
       const elapsed=now-last
       const tick=lastTick?now-lastTick:0
@@ -632,15 +641,21 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     }
     const observer=new ResizeObserver(restart)
     observer.observe(c)
+    const host=waterHost.current
+    if(still)host?.addEventListener('faunaready',restart)
     document.addEventListener('visibilitychange',restart)
+    const fallback=()=>{if(host)host.style.visibility='hidden'}
+    im.addEventListener('error',fallback)
     im.addEventListener('load',restart)
     restart()
     return ()=>{
+      host?.removeEventListener('faunaready',restart)
       observer.disconnect()
       document.removeEventListener('visibilitychange',restart)
+      im.removeEventListener('error',fallback)
       im.removeEventListener('load',restart);cancelFrame(handle)
     }
-  },[active,index,still,reading,quality])
+  },[active,index,still,reading,quality,waterHost])
   // Cover leaves negative horizontal space on tall screens. Keep the main
   // cascade above the right shoulder of the chest, then center the wide
   // view. Share the crop so the falling water stays on the rock face.
@@ -659,6 +674,6 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
       }} onLoad={e=>{e.currentTarget.style.visibility='visible'}}/>
     <canvas ref={ref} data-world-motion={index} aria-hidden="true" width="16" height="9"
       className="absolute inset-0 h-full w-full object-cover pointer-events-none" style={{objectPosition}}/>
-    <div ref={waterHost} className="absolute inset-0 pointer-events-none" aria-hidden="true"/>
+    {!shared&&<div ref={localHost} className="absolute inset-0 pointer-events-none" aria-hidden="true"/>}
   </div>
 }

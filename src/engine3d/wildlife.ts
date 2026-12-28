@@ -271,7 +271,7 @@ export class Marine{
  private tangent=new V()
  private raw=new V()
  private guide=new V()
- constructor(private snake:boolean,private uniforms:Uniforms){
+ constructor(private snake:boolean,private uniforms:Uniforms,private offshore=0){
    this.body=new Body(snake?'snake':'whale',uniforms,snake?156:94,24)
    this.group.add(this.body.mesh)
    if(!snake){
@@ -297,7 +297,7 @@ export class Marine{
      const z=-this.raw.z
      const wet=1-smoothstep(11.2,12.95,z)
      const offset=(.15+wet*.18)*(.8+.2*sin(t*.56))*sin(2.04*d-1.41*t+.7*sin(t*.59))
-     p.set(this.raw.x+this.tangent.z*offset,this.raw.y,this.raw.z-this.tangent.x*offset)
+     p.set(this.raw.x+this.tangent.z*offset,this.raw.y,this.raw.z-this.tangent.x*offset-this.offshore)
      p.y+=wet*(.052+ocean.height(p.x,-p.z)*.94+.061*sin(d*2.43-t*speed)+(.128+attention*.24)*exp(-u*23))
      if(i){
        // Constraint projection prevents the travelling wave stretching the skin.
@@ -309,10 +309,10 @@ export class Marine{
  }
  private swimWhale(t:number){
    const points=this.body.path
-   const x=13-(t-6)*.95
+   const x=13-(t-6)*.95-this.offshore*1.98
    for(let i=0;i<points.length;i++){
      const u=i/(points.length-1),p=points[i],a=t-4.8*u
-     const z=8.1-2.3*envelope(a,10,17,23,32)+.8*cos(.26*a)
+     const z=8.1+this.offshore-2.3*envelope(a,10,17,23,32)+.8*cos(.26*a)
      const X=x+u*7.65
      const water=ocean.height(X,z)
      const emerge=envelope(a,7,13,22,28)
@@ -420,13 +420,13 @@ export class Flyer{
      this.group.add(wing);this.wings.push(f)
    }
  }
- update(i:number,t:number,spray:Spray,lo:number,hi:number){
+ update(i:number,t:number,spray:Spray,lo:number,hi:number,deck=false,quiet=false){
    const ptera=this.kind==='pterosaur',eagle=this.kind==='eagle',gull=this.kind==='gull'
    const duration=ptera?37:eagle?48:28
    const q=t%duration/duration,phase=TAU*q
    const bank=sin(phase+.68),dir=windSign[i]
    const pressure=ptera?envelope(ocean.volcanicAge,-4,-.5,7,15):0
-   const perch=eagle&&Math.floor(t/duration)%2===0?envelope(q,.16,.248,.32,.39):0
+   const perch=!deck&&eagle&&Math.floor(t/duration)%2===0?envelope(q,.16,.248,.32,.39):0
    const fold=perch>0?envelope(q,.245,.268,.31,.334):0
    let px=ptera?845+254*cos(phase)+pressure*430:eagle?690+341*cos(phase):(-80+1440*q)*dir+(dir<0?1280:0)
    let py=ptera?100+42*sin(phase*2)-52*pressure:eagle?126+44*cos(phase*2):108+54*sin(phase)+18*sin(t*.83)
@@ -441,18 +441,23 @@ export class Flyer{
    if(plunge>0){
      px+=plunge*(715-px);py+=plunge*(412-py)
      z+=(projectDepth(i,412)-z)*plunge
-     if(plunge>.997&&t-this.lastDive>2){
-       this.lastDive=t;const x=projectX(px,z)
-       ocean.hit(x,z,.064);spray.emit(x,z,1.68,14)
-       audio.environmentCue('swim',x,z,.38)
-     }
    }
    const g=this.group
    g.visible=px>lo-120&&px<hi+120
    if(!g.visible)return
    const depth=6+z
-   const x=projectX(px,z),y=drafts[i]+(horizons[i]-py)*depth/500
-   g.position.set(x,y,-z)
+   // Keep the approach, bill strike and detached droplets in the same frame.
+   // The open deck has a lower horizon than the former photographic rail.
+   const x=projectX(px,z)*(deck?.25:1)
+   const flightY=drafts[i]+(horizons[i]-py)*depth/500
+   const y=deck?2.5+depth*(124-py)/870:flightY
+   const surface=plunge>0?ocean.height(x,z)+.08:0
+   g.position.set(x,y+(surface-y)*plunge,-z)
+   if(!quiet&&plunge>.997&&t-this.lastDive>2){
+     this.lastDive=t
+     ocean.hit(x,z,.064);spray.emit(x,z,1.68,14)
+     audio.environmentCue('swim',x,z,.38)
+   }
    const scale=ptera?1.39:eagle?1.12:gull?.61:.46
    g.scale.setScalar(scale*(1-.34*perch))
    const course=ptera||eagle?Math.atan2(.64*cos(phase),-sin(phase)):dir>0?0:PI
@@ -460,7 +465,7 @@ export class Flyer{
    const beat=.5+.5*sin(phase*4.0+1.3)
    const effort=(1-fold)*max(pressure,smoothstep(eagle?.77:.58,1,beat),perch*(1-perch)*3.9)
    const flight=t*(ptera?4.7:eagle?5.8:10.7)
-   if(effort>.89&&t-this.lastFlap>5.6){
+   if(!quiet&&effort>.89&&t-this.lastFlap>5.6){
      audio.environmentCue('wing',x,z,ptera?.87:.58);this.lastFlap=t
    }
    for(let j=0;j<2;j++){
@@ -664,7 +669,7 @@ export class Wildlife{
    this.scene.add(this.objects)
    this.world=i;this.previous=-1;this.last=-1;this.uniforms.girth.value=0
  }
- update(i:number,lo:number,hi:number,low:boolean,still:boolean,spray:Spray){
+ update(i:number,lo:number,hi:number,low:boolean,still:boolean,spray:Spray,ambientOnly=false){
    if(this.world!==i)this.select(i)
    if(this.shoal)this.shoal.mesh.visible=false
    this.objects.visible=!still
@@ -685,6 +690,7 @@ export class Wildlife{
      }
      this.ejecta?.update(spray,low)
    }
+   if(ambientOnly)return
    if(t-this.previous>=(low?1/30:1/60)-.0001||this.previous<0){
      this.previous=t
      if(i<4&&prepared(skyKinds[i])&&t>1.3&&!this.flyer){

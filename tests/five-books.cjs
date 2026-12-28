@@ -52,6 +52,7 @@ try{
    console.log('SELECT',i,JSON.stringify(stats))
    if(done.has(c)||process.env.NO_OPEN)continue
    done.add(c)
+   await p.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.fauna===String(i),i)
    await shot('idle'+i)
    await click('.pt-method button')
    await p.waitForFunction(()=>__lt.phase==='reading'&&document.querySelector('.reader-hud')&&!__lt.book.busy)

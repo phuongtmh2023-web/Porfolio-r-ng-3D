@@ -42,3 +42,13 @@ test('Volcano phases do not advance offscreen and no ripple crosses scene bounda
  assert.equal(s.volcanicAge,at)
  assert.ok(s.ripples.every((v,k)=>k%4!==3||v===0))
 })
+test('Waves and ring ages interpolate between the fixed hull steps',()=>{
+ const s=new Ocean()
+ s.advance(1,0)
+ s.hit(1,3,.12)
+ const a=s.height(2,6)
+ s.advance(1,8)
+ assert.equal(s.time,0)
+ assert.notEqual(s.height(2,6),a)
+ assert.ok(Math.abs(s.ripples[2]-.008)<1e-6)
+})

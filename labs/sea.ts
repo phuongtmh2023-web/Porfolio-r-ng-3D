@@ -1,4 +1,5 @@
 import './lab.css'
+import {motion} from '../src/components/LivingWorld'
 import {horizon} from './horizon'
 import {passage} from './passage'
 import {spume} from './spume'
@@ -38,7 +39,7 @@ async function run(){
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  scene.add(key,new T.HemisphereLight(0xe1edff,0xaa7951,world===4?.94:1.75),root)
- const sky=horizon(plate,world)
+ const sky=horizon(plate,world,motion)
  scene.background=sky.texture
  const canvas=document.createElement('canvas')
  canvas.width=128;canvas.height=96
@@ -75,7 +76,7 @@ async function run(){
  }
  window.addEventListener('resize',resize);resize()
  let dirty=true,shadowTime=-1000,memberCount=-1,shadows=true
- const active=await passage(world,scene,u,spray)
+ const active=await passage(world,scene,u,spray,document.querySelector('output'))
  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
  const pause=document.querySelector<HTMLButtonElement>('#pause')!
  const updatePause=()=>{pause.textContent=paused?'Chạy':'Dừng'}

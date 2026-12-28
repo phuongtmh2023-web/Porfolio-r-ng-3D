@@ -64,8 +64,7 @@ export class Ocean{
    const j=this.cursor++%maxImpacts
    this.ripples.set([x,z,0,amplitude],4*j);this.birth[j]=this.time
  }
- private updateField(){
-   const t=this.time
+ private updateField(t=this.time){
    for(let j=0;j<waveCount;j++)this.waves[j*4+3]=sea[j][3]-this.speed[j]*t
    for(let j=0;j<maxImpacts;j++){
      const p=4*j,age=t-this.birth[j]
@@ -123,6 +122,8 @@ export class Ocean{
    this.last=ms;this.carry+=dt
    const step=1/60
    while(this.carry>=step){this.integrate(step);this.carry-=step}
+   // Sample the optical surface and contact probes at the display timestamp.
+   if(this.carry>0)this.updateField(this.time+this.carry)
    const f=this.carry/step,b=this.hull
    b.rise=(this.prev[0]+f*(this.pose[0]-this.prev[0]))*6.6
    b.bank=(this.prev[1]+f*(this.pose[1]-this.prev[1]))*23

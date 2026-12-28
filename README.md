@@ -2,7 +2,9 @@
 
 Portfolio Việt – Anh của Trần Minh Phương. Năm rương tương ứng với Giới thiệu, Kinh nghiệm, Sự kiện, Dự án học tập và Liên hệ. Người xem có thể mở sách 3D, lật trang hoặc dùng chế độ Đọc nhanh.
 
-## V26.3 · Nhánh kiểm thử
+## V26.4 · Nhánh kiểm thử
+
+Ở chế độ WebGL, năm nền dùng chung boong, lan can, mặt biển và sáu sinh vật 3D với xưởng thử. Đảo và công trình ở xa lấy từ ảnh gốc. Khi WebGL không khả dụng, ứng dụng giữ ảnh nền cũ.
 
 Rương trung tâm hiển thị ngay khi model đã sẵn sàng. Nút mở sách chờ bản thảo tương ứng. Xem [trạng thái](docs/STATE.md) và [tài nguyên](docs/ASSETS.csv).
 
@@ -38,7 +40,7 @@ Sau bước build, chạy lệnh sau.
 npm run offline
 ```
 
-Mở `dist/Tran-Minh-Phuong-V26.3.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
+Mở `dist/Tran-Minh-Phuong-V26.4.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
 
 ## Kiểm thử
 
@@ -69,7 +71,7 @@ Portfolio có tên, email, số điện thoại công khai và ảnh sự kiện
 
 Giữ mã truy cập, tệp môi trường, dữ liệu cá nhân chưa duyệt và thông tin triển khai ngoài Git. Nếu triển khai dịch vụ riêng, cấu hình nhận dạng chủ sở hữu, cơ sở dữ liệu, kho ảnh và bí mật tại dịch vụ đó. Khi chạy cục bộ, bạn không cần tài khoản dịch vụ hoặc Git LFS.
 
-## Kiểm tra model V26.3
+## Kiểm tra model V26.4
 
 Chạy `npm run dev` rồi mở `/labs/sea.html` hoặc `/labs/creature.html` trên máy cục bộ. Cả hai trang thử độc lập với danh mục công khai.
 
