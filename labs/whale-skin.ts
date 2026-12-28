@@ -6,9 +6,9 @@ const smooth=T.MathUtils.smoothstep
 
 // A common UV layout for both sides of the head and the throat. The pale
 // ventral grooves converge at the jaw, with finer creases towards the flanks.
-export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluke'){
+export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluke',studio=false){
  const main=part==='back',tail=part==='fluke'
- const w=main?768:320,h=main?320:128
+ const w=main?(studio?1280:768):320,h=main?(studio?512:320):128
  const s=new SurfaceDetail(w,h)
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const u=x/w,v=y/h,a=abs(v-.5)
@@ -61,6 +61,24 @@ export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluk
      const white=blaze*(.87+.22*salt)
      r+=183*white;g+=179*white;b+=161*white
      relief+=.031*sin(119*u+edge*3.6)
+   }
+   if(studio){
+     const patch=fleck(u*17.6,(v+.004*sin(47*u))*18)
+     const etched=.42*fleck(90*u,270*v)+.58*fleck(126*u,99*v)
+     const fade=smooth(a,.012,.077)*(1-smooth(a,.449,.499))
+     const shed=smooth(etched+.38*patch,.8,1.15)*fade
+     // Patchy sloughing and pale scars run across the finer longitudinal
+     // striations. Keep the eye, vent and lower pleats free of the scars.
+     const clean=main?smooth(u,.22,.31)*(1-smooth(a,.278,.34)):0
+     const cuts=clean*bell((v-.314-.049*sin(19*u))/.064)
+     const scar=cuts*Math.pow(max(0,cos(u*436+v*173+1.3*sin(v*48))),26)
+     const wrinkles=sin(793*v+6*sin(28*u)+2*patch)
+     const tint=(patch-.5)*.29*fade+1
+     r=r*tint+24*shed+36*scar
+     g=g*tint+26*shed+32*scar
+     b=b*tint+26*shed+33*scar
+     polish+=(.053+.15*shed+.038*wrinkles-.095*(patch-.38))*fade
+     relief+=.054*wrinkles*clean+.038*(etched-.5)+.061*shed-.081*scar
    }
    s.write((y*w+x)*4,r,g,b,relief,polish)
  }

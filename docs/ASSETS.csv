@@ -18,3 +18,8 @@ Gull-tropic,labs/plumage.ts,26.6,project,shared,m,Y,wing-surface,Pass-3s-49-morp
 Spume,src/engine3d/spume.ts,26.3,original-project,shared,px,,,flow,256x256
 Seascape,labs/passage.ts,26.3,original-project,shared,m,Y,shared-ocean,encounters,active-world-only
 Blow,labs/breath.ts,26.3,original-project,shared,m,Y,shader,blow,112-points
+Eunectes-studio,labs/anaconda.ts,26.7,original-project,lab-only,m,Y,arc-length-spine,Pass-3s-25-morph-keys,16185-vertices
+Pteranodon-studio,labs/anatomy.ts,26.7,original-project,lab-only,m,Y,wing-loft,Pass-3s-37-morph-keys,9453-vertices
+Humpback-studio,labs/anatomy.ts,26.7,original-project,lab-only,m,Y,arc-length-spine,Pass-3s-25-morph-keys,15961-vertices
+Eagle-studio,labs/plumage.ts,26.7,original-project,lab-only,m,Y,wing-guide,Pass-3s-37-morph-keys,28714-vertices
+Gull-tropic-studio,labs/plumage.ts,26.7,project,lab-only,m,Y,wing-surface,Pass-3s-49-morph-keys,26014-vertices

@@ -47,8 +47,8 @@ function coverts(kind:Kind){
  }
  return new T.MeshStandardMaterial({...s.finish(.91,false),side:T.DoubleSide})
 }
-export function plumage(group:T.Group,kind:Kind='eagle'){
- const watch=flightBody(group,kind),flight=flightMotion(kind)
+export function plumage(group:T.Group,kind:Kind='eagle',studio=false){
+ const watch=flightBody(group,kind,studio),flight=flightMotion(kind,studio)
  const e=kind==='eagle',g=kind==='gull'
  const feathers=vanes(kind),mantle=coverts(kind)
  const tail=tailFan(group,kind,feathers)
@@ -109,11 +109,11 @@ export function plumage(group:T.Group,kind:Kind='eagle'){
        const soft=.018*sin(phase*1.7-f*.83)+.052*stroke*cos(phase-2.29-u)
        for(let i=0;i<=rows;i++){
          const t=i/rows,w=(.096-.025*outer+.035*outer*(1-smooth(t,.55,.85)))*pow(sin(PI*t),.35)
-         const bend=t*t*(soft-.025*outer+.033*digit*sin(f*2.3))
+         const bend=t*t*(soft-.025*outer+.033*digit*sin(f*2.3)+(studio?.068*stroke*outer*sin(phase-2*t+.27*f):0))
          for(let j=0;j<=cols;j++){
            const v=j/cols*2-1
            const along=t*sweep+v*w*(1-.83*outer)
-           const chord=t*reach-v*w*outer
+           const chord=t*reach-v*w*outer+(studio?.14*stroke*up*outer*t*t:0)
            sheet.xyz.setXYZ((f*(rows+1)+i)*(cols+1)+j,x+chord,
              y+along*slope-twist[n]*chord+bend+.016*(1-v*v)+.003*v,sign*(z+along))
          }

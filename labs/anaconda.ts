@@ -11,7 +11,7 @@ const hash=(x:number)=>{const a=sin(x*193.27)*72319.37;return a-Math.floor(a)}
 // palpebral ridge, nostril and mandibular crease use the same coordinates.
 const lengthAt=(s:number)=>s<.25?s*.24:.06+(s-.25)*(.94/.75)
 const lip=(u:number)=>.272+.022*sin(61*u)-.014*smooth((u-.023)/.012)
-function* skin(){
+function* skin(studio=false){
  const w=2048,h=384
  const albedo=new Uint8ClampedArray(w*h*4),relief=new Uint8ClampedArray(w*h*4),rough=new Uint8ClampedArray(w*h*4)
  for(let i=0;i<w;i++){
@@ -51,6 +51,17 @@ function* skin(){
        r+=(26+119*sand-r)*ink;g+=(25+85*sand-g)*ink;b+=(15+38*sand-b)*ink
      }
      let bump=.13+.13*neck,polish=.5+.13*facet+.11*rim+.046*patina-.064*verge+.069*belly
+     if(studio){
+       const edge=gaussian((seam-.32)/.055)
+       const stria=cos(rx*14+.8*dy)*gaussian(dy/.35)
+       const plate=smooth((.35-dy*dy-rx)/.22)
+       const wash=sin(39*u+2*cos(16*v))*sin(87*u+v*41)
+       const amber=(.12+.11*facet+.086*wash)*plate*(1-belly)
+       r*=.91+amber;g*=.95+.54*amber;b*=.85+.29*amber
+       sheen*=.93+.061*stria-.18*edge+.094*keel+.058*wash
+       polish+=.049*wash+.096*edge+.072*belly-.081*keel
+       bump*=.92+.58*facet
+     }
      if(u<.066){
        // Large cephalic shields taper into offset rows of smaller scales.
        // The lower jaw has independent transverse labial plates.
@@ -85,7 +96,7 @@ function* skin(){
          }
          if(d<.39){r=7;g=8;b=5}
          if((ex+.26)**2+(ey+.34)**2<.025){r=243;g=222;b=165}
-         bump=.006;polish=.094;sheen=1
+         bump=.006;polish=studio?.205:.094;sheen=1
        }
        const pit=((u-.0057)/.0014)**2+((a-.092)/.013)**2
        if(pit<1.35){r=12+pit*11;g=12+pit*10;b=9+pit*6}
@@ -118,7 +129,7 @@ const sections=[
 ]
 // Keep paint jobs short enough to interleave with chest and reader input.
 export async function prepareAnaconda(distant=false){
- const job=skin()
+ const job=skin(!distant)
  for(;;){
    const begin=performance.now()
    do{
@@ -176,7 +187,7 @@ export class Anaconda {
    const k=Math.round(rows*(f<.06?f/.24:.25+(f-.06)*.75/.94))*(cols+1),j=k+cols/2
    return out.set((xyz.getX(k)+xyz.getX(j))*.5,(xyz.getY(k)+xyz.getY(j))*.5,(xyz.getZ(k)+xyz.getZ(j))*.5)
  }
- pose(points:T.Vector3[],water?:(x:number,z:number)=>number,offshore=0,time=0){
+ pose(points:T.Vector3[],water?:(x:number,z:number)=>number,offshore=0,time=0,studio=false){
    // Reconstruct a length-constrained spine. Limit curvature so the inner
    // radius of a bend stays larger than the body radius, even on a U-turn.
    const path=this.curve.points
@@ -194,7 +205,7 @@ export class Anaconda {
      const station=i/(points.length-1)
      guide.y+=inspect*exp(-31*station)
      const pulse=sin(station*13.4-time*2.06+.27*sin(time*.81))
-     const undulation=(water?.091:.36)*sin(PI*station)*pulse
+     const undulation=(studio?.046:water?.091:.36)*sin(PI*station)*pulse
      guide.x+=this.direction.z*undulation
      guide.z-=this.direction.x*undulation
      const d=this.delta.subVectors(guide,path[i-1]).normalize()
@@ -222,7 +233,8 @@ export class Anaconda {
      const u=lengthAt(i/rows)
      const inhale=1+breath*gaussian((u-.068)/.028)
      const bank=.078*sin(13.4*u-time*2.06)*smooth(u/.08)
-     const roll=cos(bank),twist=sin(bank)
+     const lean=bank+(studio?.085*sin(1.57*time-6*u)*exp(-u*5):0)
+     const roll=cos(lean),twist=sin(lean)
      this.curve.getPoint(u,point)
      this.curve.getTangent(u,tangent)
      side.set(-tangent.z,0,tangent.x).normalize()

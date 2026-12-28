@@ -10,7 +10,7 @@ const mesh=(g:T.Group,i:number)=>g.children[i] as T.Mesh<T.BufferGeometry,T.Mesh
 
 // The forearm is the thick leading edge of the closed membrane. The
 // wing finger extends beyond the wrist while the ankle anchors the root.
-function membrane(){
+function membrane(studio=false){
  const w=512,h=192,surface=new SurfaceDetail(w,h)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const u=i/w,v=.5+.5*cos(2*PI*j/h),d=abs(1-2*j/h)
@@ -19,16 +19,17 @@ function membrane(){
    const vessels=pow(.5+.5*cos(arc*103+sin(arc*221+v*13)+.33*cos(30*v)),18)
    const grain=fleck(33*u,11*v)+.34*fleck(71*u,97*v)
    const bone=bell((v-.036)/.054),edge=bell((v-.98)/.074)
-   const hue=.51+.49*bell((d-.55)/.42)-.21*vessels+.28*grain-.21*edge-.06*fibers
-   surface.write(4*(i+w*j),118*hue-36*bone,57*hue-14*bone,44*hue-6*bone,
-     .15*grain+.063*fibers+.099*vessels+.14*bone,.68+.19*grain-.13*bone)
+   const hue=(studio?.45+.23*fleck(6*u,3*v):.51)+.49*bell((d-.55)/.42)-.21*vessels+.28*grain-.21*edge-.06*fibers
+   const branching=studio?pow(Math.max(0,cos(177*arc+22*v+4*grain)),18)*.21:0
+   surface.write(4*(i+w*j),118*hue-36*bone,57*hue-14*bone-39*branching,44*hue-6*bone-35*branching,
+     .15*grain+.063*fibers+.099*vessels+.14*bone+.13*branching,.68+.19*grain-.13*bone)
  }
  return new T.MeshStandardMaterial({...surface.finish(.74),side:T.DoubleSide})
 }
 
-export function flightRig(group:T.Group){
- const watch=flightBody(group,'pterosaur'),flight=flightMotion('pterosaur')
- const mat=membrane()
+export function flightRig(group:T.Group,studio=false){
+ const watch=flightBody(group,'pterosaur'),flight=flightMotion('pterosaur',studio)
+ const mat=membrane(studio)
  const wings=[1,2].map(i=>{
    const wing=mesh(group,i),surface=new Skin(58,32)
    wing.geometry=surface.geo;wing.material=mat
@@ -43,14 +44,15 @@ export function flightRig(group:T.Group){
        const wrist=bell((u-.415)/.095),outer=T.MathUtils.smoothstep(u,.42,1)
        const arm=(.067*bell(u/.194)+.033*(1-u)+.027*wrist)*(1-.9*u)
        const front=-.191+.29*bell((u-.205)/.138)-.198*wrist+.63*outer+.16*stroke*outer*up
-       const rear=.49+.205*u-.099*sin(PI*u*2)-.143*bell((u-.186)/.126)
+       const rear=(studio?.45+.067*sin(PI*u):.49)+.205*u-.099*sin(PI*u*2)-.143*bell((u-.186)/.126)
        const chord=Math.max(.012,(rear-front)*(1-u**4))
        for(let j=0;j<=32;j++){
          const a=j*PI/16,v=(1+cos(a))*.5
          const finger=bell((v-.062)/.047)
          const tendon=bell((v-.204)/.064)*bell((u-.26)/.23)
          const h=(arm*bell(v/.155)*2.39+.007+.029*finger+.022*tendon)*sin(a)*(1-u**3)
-         const sag=sin(PI*v)*sin(PI*u)*(.062+.023*sin(phase-5*u))
+         const pocket=studio?.036*stroke*cos(phase-.5-3*u):0
+         const sag=sin(PI*v)*sin(PI*u)*(.062+.023*sin(phase-5*u)+pocket)
          const edge=.011*v*v*sin(phase*2-9*u)*sin(PI*u)
          const ankle=.094*(1-T.MathUtils.smoothstep(u,0,.154))*v
          surface.xyz.setXYZ(i*33+j,front+v*chord-arm*.42*bell(v/.08),
@@ -62,13 +64,13 @@ export function flightRig(group:T.Group){
  }
 }
 
-export function humpbackRig(group:T.Group){
+export function humpbackRig(group:T.Group,anchors?:{fluke:T.Vector3,shoulder:T.Vector3}){
  const trunk=mesh(group,0),source=trunk.geometry.attributes.position
  const skin=new Skin(188,48)
  trunk.geometry=skin.geo
- hide(trunk.material,'back')
+ hide(trunk.material,'back',!!anchors)
  const flipper=mesh(group,1).material,fluke=mesh(group,3).material
- hide(flipper,'flipper');hide(fluke,'fluke')
+ hide(flipper,'flipper',!!anchors);hide(fluke,'fluke',!!anchors)
  // Reconstruct between the original rings so the dorsal tubercles,
  // blowhole, jaw crease and ventral pleats turn with the same spine.
  const relief=new Float32Array(skin.xyz.count),vent=new Float32Array(skin.xyz.count)
@@ -109,6 +111,7 @@ export function humpbackRig(group:T.Group){
    // Interpolate the animated fin centreline, then loft a swept airfoil
    // with a fleshy shoulder, leading tubercles and a scalloped fluke.
    for(const {guide,surface,tail,sign} of fins){
+     const anchor=tail?anchors?.fluke:anchors?.shoulder
      for(let i=0;i<=66;i++){
        const u=i/66,k=Math.min(21,Math.floor(i/3))*13,t=i/3-k/13
        const x=.5*((guide.getX(k)+guide.getX(k+6))*(1-t)+(guide.getX(k+13)+guide.getX(k+19))*t)
@@ -117,15 +120,17 @@ export function humpbackRig(group:T.Group){
        const chord=tail?.69*(1-u**2.45)*(.48+.52*sin(PI*u)):.416*(1-u**2.26)*(.92+.08*sin(PI*u))
        const wave=tail?sin(1.76*clock-3-1.28*u):sin(1.07*clock+.39*sign-1.47*u)
        const flex=(tail?.141:.167)*wave*u*u
-       const pitch=tail?.28*cos(1.76*clock-3-.72*u):.19*wave*u
+       const pitch=tail?.31*cos(1.76*clock-3-.72*u):.19*wave*u
+       const roll=anchors&&!tail?.34*sign*sin(.65*clock+.5)*u:0
+       const flexion=anchors&&tail?.13*sin(1.76*clock-2.42-.68*u)*u:0
        const thick=tail?.15+.18*bell(u/.21):.17+.33*bell(u/.193)
        for(let j=0;j<=24;j++){
          const a=j*PI/12,c=cos(a)
          const edge=tail?.057*pow(Math.max(0,c),8)*sin(63*u):
            -.125*pow(Math.max(0,-c),6)*pow(.5+.5*sin(61*u),3)
          const sweep=tail?.32*u**3-.117*bell(u/.114):.18*u*u
-         surface.xyz.setXYZ(i*25+j,x+chord*(c+edge)+sweep,
-            y+flex+chord*(thick*sin(a)+.06*(1-c*c)+pitch*c)+.048*u*u*sin(PI*u)*c,z+sign*(tail?.12*u:.48*u-.16*(1-u)**3))
+         surface.xyz.setXYZ(i*25+j,x+chord*(c+edge)+sweep+(anchor?.x??0),
+            y+(anchor?.y??0)+flex+roll+flexion+chord*(thick*sin(a)+.06*(1-c*c)+pitch*c)+.048*u*u*sin(PI*u)*c,z+(anchor?.z??0)+sign*(tail?.12*u:.48*u-.16*(1-u)**3))
        }
      }
      surface.commit()

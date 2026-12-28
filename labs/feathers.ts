@@ -42,9 +42,9 @@ export function tailFan(group:T.Group,kind:Bird,coat:T.Material){
 // Contour feathers grow directly from the deforming neck rings. Keep a
 // single strip batch, with each root under the adjacent row and each tip
 // free to lift. Reuse the head UVs to preserve the markings as it turns.
-export function ruff(group:T.Group,body:Skin,coat:T.MeshStandardMaterial,kind:Bird){
+export function ruff(group:T.Group,body:Skin,coat:T.MeshStandardMaterial,kind:Bird,studio=false){
  const eagle=kind==='eagle'
- const rows=eagle?6:4,around=24,stride=15
+ const rows=studio?(eagle?9:7):(eagle?6:4),around=studio?39:24,stride=15
  const quills=new Skin(rows*around*5-1,2,false)
  const indices:number[]=[],shade:number[]=[]
  const roots:number[]=[],arc:number[]=[],length:number[]=[],amp:number[]=[]
@@ -57,9 +57,9 @@ export function ruff(group:T.Group,body:Skin,coat:T.MeshStandardMaterial,kind:Bi
    const id=around*band+f
    const variation=.5+.5*Math.sin(14.923*id)
    const j=(f+.5*(band%2))*32/around
-   const a=29+5*band+(f%3===0?1:0)
-   const l=6+Math.floor(variation*3)
-   const b=(.005+.009*variation)*(eagle?1:.61)
+   const a=studio?27+3*band+Math.round(variation*2):29+5*band+(f%3===0?1:0)
+   const l=(studio?5:6)+Math.floor(variation*3)
+   const b=(.005+.009*variation)*(eagle?1:.61)*(studio?.84:1)
    roots.push(a);arc.push(j);length.push(l);amp.push(b)
    for(let i=0;i<5;i++)for(let k=0;k<3;k++){
      const n=id*stride+i*3+k,t=i/4
@@ -82,9 +82,9 @@ export function ruff(group:T.Group,body:Skin,coat:T.MeshStandardMaterial,kind:Bi
      for(let i=0;i<5;i++){
        const t=i*.25
        const start=33*Math.round(roots[f]+t*length[f])
-       const width=[.23,.68,.88,.72,.018][i]
+       const width=(studio?[.12,.52,.61,.41,.022]:[.23,.68,.88,.72,.018])[i]
        for(let k=0;k<3;k++){
-         const ring=(arc[f]+(k-1)*width+32)%32
+         const ring=(arc[f]+(k-1)*width+32+(studio?.31*t*Math.sin(arc[f]):0))%32
          const j=start+Math.floor(ring),frac=ring-Math.floor(ring)
          const d=amp[f]*t+ripple*t*t+(k===1?.0026:0)-.0033
          const a=1-frac

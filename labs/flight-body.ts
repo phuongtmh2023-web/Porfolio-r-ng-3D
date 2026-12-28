@@ -113,7 +113,7 @@ function cranialMap(kind:Species){
  }
  return surface.finish(.88)
 }
-export function flightBody(group:T.Group,kind:Species){
+export function flightBody(group:T.Group,kind:Species,studio=false){
  const body=group.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  const p=kind==='pterosaur',e=kind==='eagle',g=kind==='gull'
  const feet=p||e?hindlimbs(group,p):null
@@ -149,7 +149,7 @@ export function flightBody(group:T.Group,kind:Species){
      rest.set([x+.446*crest,y-h*cos(a)+.199*crest+fringe,sin(a)*z],3*k)
    }
  }
- const collar=p?null:ruff(group,skin,body.material,kind)
+ const collar=p?null:ruff(group,skin,body.material,kind,studio)
  const pose=(t:number)=>{
    feet?.(t,group.rotation.x)
    // Short look, hold, and return. Counter-roll the neck during banking.

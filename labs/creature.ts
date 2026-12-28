@@ -1,3 +1,8 @@
+import {swimCycle} from './swim-cycle'
+import {airCycle} from './flight-motion'
+import {eyelids} from './eye-detail'
+import {mantle} from './coverts'
+import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import {plumage} from './plumage'
 import {flightRig,humpbackRig} from './anatomy'
 import './lab.css'
@@ -24,12 +29,18 @@ const orbit=new OrbitControls(camera,r.domElement)
 let dirty=true
 orbit.addEventListener('change',()=>{dirty=true})
 orbit.enableDamping=true
-orbit.autoRotate=true;orbit.autoRotateSpeed=1.36
-const lamp=new T.DirectionalLight(0xfff6ed,2.76)
+orbit.autoRotate=true;orbit.autoRotateSpeed=.57
+// Broad reflectors reveal the local roughness instead of a hard point hot spot.
+RectAreaLightUniformsLib.init()
+r.toneMapping=T.ACESFilmicToneMapping
+r.toneMappingExposure=1.15
+const lamp=new T.RectAreaLight(0xfff3df,5.4,6.8,4.8)
 lamp.position.set(-3,5,3)
-const bounce=new T.DirectionalLight(0xcce0ff,2.04)
+lamp.lookAt(0,0,0)
+const bounce=new T.RectAreaLight(0xcce0ff,5.6,4.2,1.85)
 bounce.position.set(2,2,-3)
-scene.add(lamp,bounce,new T.HemisphereLight(0xf4f5ff,0xc9c4b5,1.48))
+bounce.lookAt(0,0,0)
+scene.add(lamp,bounce,new T.HemisphereLight(0xf4f5ff,0xb4a18b,1.61))
 const light=document.querySelector<HTMLButtonElement>('#light')!
 let local=false
 light.onclick=()=>{
@@ -41,7 +52,7 @@ light.onclick=()=>{
 const marine=kind==='snake'||kind==='whale'
 const start=marine?kind==='snake'?8:8:0
 const stop=marine?kind==='snake'?65:41:84
-let t=marine?kind==='snake'?31.02:16:5
+let t={snake:31.02,whale:16,eagle:2.44,pterosaur:4.55,gull:3.52,tropic:3.08}[kind]
 time.valueAsNumber=100*(t-start)/(stop-start)
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 let close=false
@@ -51,16 +62,16 @@ motion.onclick=()=>{paused=!paused;label()};label()
 time.oninput=()=>{t=start+(stop-start)*time.valueAsNumber/100}
 function frame(){
  const scale=Math.max(1,1/camera.aspect)
- const span=kind==='pterosaur'?6.69:kind==='eagle'?4.92:kind==='gull'?2.59:1.99
+ const span=kind==='pterosaur'?7.24:kind==='eagle'?5.32:kind==='gull'?3.13:2.35
  if(close){
-   const distance=kind==='whale'?5.26:kind==='pterosaur'?2.75:kind==='snake'?1.16:kind==='eagle'?1.12:1.28
-   camera.position.set(-.55,kind==='snake'?.46:.23,1).normalize().multiplyScalar(distance*scale)
+   const distance=kind==='whale'?5.26:kind==='pterosaur'?2.75:kind==='snake'?1.16:kind==='eagle'?1.12:kind==='gull'?.718:.59
+   camera.position.set(-.55,kind==='snake'?.48:.23,1).normalize().multiplyScalar(distance*scale)
  }
- else if(marine)camera.position.set(-2,7.2,11.4).multiplyScalar(scale*(kind==='snake'?.78:1))
+ else if(marine)camera.position.set(-2,7.2,11.4).multiplyScalar(scale*(kind==='snake'?.668:1))
  else{
    const halfFov=Math.tan(camera.fov*Math.PI/360)
    const distance=span/(1.53*halfFov*Math.min(1.62,camera.aspect))
-   camera.position.set(-1,.59,.31).normalize().multiplyScalar(distance)
+   camera.position.set(-1,.51,.32).normalize().multiplyScalar(distance)
  }
  orbit.target.set(0,0,0);orbit.update()
 }
@@ -75,6 +86,7 @@ head.onclick=()=>{close=!close;head.textContent=close?'Toàn thân':'Cận đầ
 const noop={emit(){}}
 async function startRig(){
  if(!prepared(kind)||kind==='whale'&&!prepared('fin')){setTimeout(startRig,18);return}
+ const cycle=swimCycle()
  const swimmer=marine?new Marine(kind==='snake',{}):null
  const bird=marine?null:new Flyer(kind,{})
  const snake=kind==='snake'?await prepareAnaconda():null
@@ -87,7 +99,9 @@ async function startRig(){
      old.dispose()
    }
  })
- const articulate=kind==="eagle"||kind==="gull"||kind==="tropic"?plumage(asset as T.Group,kind):kind==="pterosaur"?flightRig(asset as T.Group):kind==="whale"?humpbackRig(asset as T.Group):null
+ const articulate=kind==="eagle"||kind==="gull"||kind==="tropic"?plumage(asset as T.Group,kind,true):kind==="pterosaur"?flightRig(asset as T.Group,true):kind==="whale"?humpbackRig(asset as T.Group,cycle):null
+ const eyes=kind==='whale'||kind==='snake'?null:eyelids(asset as T.Group,kind)
+ const cover=kind==='eagle'||kind==='gull'||kind==='tropic'?mantle(asset as T.Group,kind):null
  // GLTFExporter bakes tangent handedness with drawImage. Give it a
  // drawable source once, retaining the unflipped data texture UVs.
  asset.traverse(o=>{
@@ -122,12 +136,17 @@ async function startRig(){
  let prev=0,painted=-1,view=false
  const center=new T.Vector3()
  function pose(t:number){
-   ocean.advance(world,1000*t)
+   ocean.advance(world,0)
    if(swimmer){
      const {state,travel}=encounter(world,t)
      const points=swimmer.pose(t,travel)
-     if(snake)snake.pose(points,undefined,0,t)
-     else swimmer.bendDry()
+     if(snake){
+       cycle.serpent(points,t)
+       snake.pose(points,undefined,0,t,true)
+     }else{
+       cycle.whale(points,t)
+       swimmer.bendDry()
+     }
      center.set(0,0,0)
      if(close){
        center.copy(points[snake?4:14])
@@ -145,14 +164,17 @@ async function startRig(){
      // The laboratory has a free-flight camera. The old perch distance
      // compensation would make the eagle shrink after the first glide.
      if(kind==='eagle')asset.scale.setScalar(1.12)
-     asset.position.set(0,0,0);asset.rotation.y=0;asset.rotation.x*=.56
+     const {stroke,phase}=airCycle(kind as Parameters<typeof airCycle>[0],t)
+     const bank=.223*Math.sin(.57*t+.78)+.116*Math.sin(.96*t+.6)
+     asset.position.set(0,0,0)
+     asset.rotation.set(bank,.127*Math.sin(.83*t),.033*Math.sin(.71*t)+.061*stroke*Math.cos(phase-.64),'YXZ')
      if(close){
        asset.rotation.set(0,0,0)
-       asset.position.set(kind==='pterosaur'?.806:.59,kind==='pterosaur'?-.308:-.112,0)
+       asset.position.set(kind==='pterosaur'?.806:kind==='gull'?.48:kind==='tropic'?.426:.59,kind==='pterosaur'?-.308:kind==='eagle'?-.112:-.069,0)
      }
      status.value=kind+' · '+t.toFixed(1)+' s'
    }
-   articulate?.(t)
+   articulate?.(t);eyes?.(t);cover?.(t)
  }
  function draw(ms:number){
    const dt=Math.min(.1,(ms-prev)/1000);prev=ms
