@@ -2,7 +2,7 @@ import * as T from 'three'
 import {encounter,Flyer,Marine,prepared,type Kind} from '../src/engine3d/wildlife'
 import {ocean} from '../src/engine/ocean'
 import type {Spray} from '../src/engine3d/tide'
-import {Anaconda} from './anaconda'
+import {prepareAnaconda} from './anaconda'
 import {humpbackRig,flightRig} from './anatomy'
 import {breath} from './breath'
 import {plumage} from './plumage'
@@ -15,7 +15,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
  const skins:Kind[]=whale?['whale','fin']:snake?['snake','tropic']:[birds[world]]
  while(!skins.every(prepared))await new Promise<void>(r=>setTimeout(r,15))
  const swimmer=snake||whale?new Marine(snake,uniforms):null
- const serpent=snake?new Anaconda():null
+ const serpent=snake?await prepareAnaconda():null
  const bird=whale?null:new Flyer(birds[world],uniforms)
  const asset=serpent?.mesh??swimmer?.group
  const mist=whale?breath(scene):null
@@ -33,7 +33,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
      old.dispose()
    })
  }
- const flex=world===3?flightRig(bird!.group):world===2?plumage(bird!.group):null
+ const flex=world===3?flightRig(bird!.group):bird?plumage(bird.group,world===2?'eagle':world===1?'tropic':'gull'):null
  const fins=whale?humpbackRig(swimmer!.group):null
  const spine=uniforms.spine.value as Float32Array
  const sample=new T.Vector3()
@@ -52,7 +52,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
      const g=bird.group
      g.position.y*=.38
      if(world===0||world===1)g.position.x*=.63
-     flex?.()
+     flex?.(age)
      focus.copy(g.position)
    }
    uniforms.girth.value=0

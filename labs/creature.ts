@@ -6,7 +6,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {exportPerformance} from './performance'
 import {ocean} from '../src/engine/ocean'
 import {prepared,encounter,Flyer,Marine,type Kind} from '../src/engine3d/wildlife'
-import {Anaconda} from './anaconda'
+import {prepareAnaconda} from './anaconda'
 
 const select=document.querySelector('select')!
 select.value=new URL(location.href).searchParams.get('kind')||'snake'
@@ -63,11 +63,11 @@ const head=document.querySelector<HTMLButtonElement>('#head')!
 head.hidden=kind!=='snake'
 head.onclick=()=>{close=!close;head.textContent=close?'Toàn thân':'Cận đầu';frame()}
 const noop={emit(){}}
-function startRig(){
+async function startRig(){
  if(!prepared(kind)||kind==='whale'&&!prepared('fin')){setTimeout(startRig,18);return}
  const swimmer=marine?new Marine(kind==='snake',{}):null
  const bird=marine?null:new Flyer(kind,{})
- const snake=kind==='snake'?new Anaconda():null
+ const snake=kind==='snake'?await prepareAnaconda():null
  const asset=snake?snake.mesh:(swimmer||bird)!.group
  // Inspect uncut geometry without a screen mask, water tint or forced rim light.
  asset.traverse(o=>{
@@ -90,7 +90,7 @@ function startRig(){
    map.flipY=false;map.wrapT=old.wrapT;map.offset.copy(old.offset);map.repeat.copy(old.repeat)
    o.material.normalMap=map
  })
- const articulate=kind==='eagle'?plumage(asset as T.Group):kind==='pterosaur'?flightRig(asset as T.Group):kind==='whale'?humpbackRig(asset as T.Group):null
+ const articulate=kind==='eagle'||kind==='gull'||kind==='tropic'?plumage(asset as T.Group,kind):kind==='pterosaur'?flightRig(asset as T.Group):kind==='whale'?humpbackRig(asset as T.Group):null
  scene.add(asset)
  const save=document.querySelector<HTMLButtonElement>('#export')!
  save.textContent='GLB chuyển động'
@@ -132,7 +132,7 @@ function startRig(){
      asset.position.set(0,0,0);asset.rotation.y=0
      status.value=kind+' · '+t.toFixed(1)+' s'
    }
-   articulate?.()
+   articulate?.(t)
  }
  function draw(ms:number){
    const dt=Math.min(.1,(ms-prev)/1000);prev=ms

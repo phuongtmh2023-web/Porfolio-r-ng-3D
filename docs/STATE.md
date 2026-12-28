@@ -31,3 +31,5 @@
 - V26.3 B2/C PARTIAL. labs/sea.ts ghép thử 5 bờ xa, một tàu 3D và một mặt biển. labs/passage.ts lấy điểm trên thân rắn, labs/breath.ts tạo hơi cá voi. Khi ngắm sinh vật tách cận cảnh, ẩn tàu. Đổi cảnh nạp lại trang lab.
 - PASS tests/seascape.cjs trên Chromium SwiftShader offline. Năm cảnh ở 920×520, sát mạn và dọc 390×844 tại Emerald. Không ghi nhận lỗi JS, tải tệp hay WebGL. 14 kiểm thử Node và đọc offline đạt.
 - Chưa tích hợp model lab vào portfolio. Bờ xa còn dùng ảnh, chưa kiểm hết hành vi hoặc GPU điện thoại. Cần duyệt khớp cánh, đường bơi, phản xạ và giao tàu trước tích hợp.
+
+V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and tail deformation, whale fins and anaconda skin.

@@ -10,10 +10,11 @@ const hash=(x:number)=>{const a=sin(x*193.27)*72319.37;return a-Math.floor(a)}
 // palpebral ridge, nostril and mandibular crease use the same coordinates.
 const lengthAt=(s:number)=>s<.25?s*.24:.06+(s-.25)*(.94/.75)
 const lip=(u:number)=>.272+.022*sin(61*u)-.014*smooth((u-.023)/.012)
-function skin(){
+function* skin(){
  const w=2048,h=384
  const albedo=new Uint8Array(w*h*4),relief=new Uint8Array(w*h*4),rough=new Uint8Array(w*h*4)
  for(let i=0;i<w;i++){
+   if(i%8===0)yield
    const u=lengthAt(i/w)
    const n=Math.floor((u-.057)*32)
    const center=(n+.46+hash(n)*.16)/32+.057
@@ -22,7 +23,7 @@ function skin(){
      const v=j/h,k=4*(i+j*w),a=abs(v-.5),noise=hash(i+j*w)
      // Staggered scale plates. The snout has larger, flatter shields.
      const neck=smooth((u-.033)/.033)
-     const row=v*48+.12*sin(260*u)
+     const row=v*48+.12*sin(260*u)+.16*sin(67*u+19*v)
      const dy=row-Math.floor(row)-.5
      const phase=172*u+8*max(0,u-.06)+.5*Math.floor(row)+.18*cos(38*v)
      const rx=phase-Math.floor(phase)-.5
@@ -59,13 +60,17 @@ function skin(){
            r=153*stria;g=97*stria;b=38*stria
          }
          if(d<.39){r=7;g=8;b=5}
-         bump=.01;polish=.13
+         bump=.006;polish=.094
        }
        const pit=((u-.0057)/.0014)**2+((a-.092)/.013)**2
        if(pit<1.35){r=12+pit*11;g=12+pit*10;b=9+pit*6}
      }
-     albedo.set([r*sheen,g*sheen,b*sheen,255],k)
-     relief.set([128+153*bump*(2*rx-rim),128+149*bump*dy*(1+rim),248,255],k)
+     // A broad transverse scute pattern replaces the dorsal relief
+     // below the lateral line.
+     const plate=sin(2*PI*(u*166+.48*cos(v*PI*2)))
+     const lit=sheen*(1-.18*belly*Math.max(0,plate)**8)
+     albedo.set([r*lit,g*lit,b*lit,255],k)
+     relief.set([128+153*bump*((2*rx-rim)*(1-belly)+belly*plate),128+149*bump*dy*(1+rim)*(1-belly),248,255],k)
      rough.set([255,255*polish,255,255],k)
    }
  }
@@ -83,9 +88,21 @@ const sections=[
  [.08,.126,.11],[.19,.176,.15],[.34,.201,.172],[.54,.185,.162],
  [.73,.151,.133],[.9,.078,.069],[.98,.022,.023],[1,.001,.001]
 ]
+// Keep paint jobs short enough to interleave with chest and reader input.
+export async function prepareAnaconda(){
+ const job=skin()
+ for(;;){
+   const begin=performance.now()
+   do{
+     const item=job.next()
+     if(item.done)return new Anaconda(item.value)
+   }while(performance.now()-begin<3)
+   await new Promise<void>(resolve=>setTimeout(resolve,0))
+ }
+}
 export class Anaconda {
  private loft=new Skin(248,64)
- readonly mesh=new T.Mesh(this.loft.geo,skin())
+ readonly mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  private curve=new T.CatmullRomCurve3()
  private point=new T.Vector3()
  private guide=new T.Vector3()
@@ -95,7 +112,8 @@ export class Anaconda {
  private side=new T.Vector3()
  private up=new T.Vector3()
  private local=new Float32Array(this.loft.xyz.count*2)
- constructor(){
+ constructor(material:T.MeshStandardMaterial){
+   this.mesh=new T.Mesh(this.loft.geo,material)
    this.mesh.name='Eunectes'
    this.mesh.frustumCulled=false
    const {rows,cols}=this.loft
@@ -112,8 +130,8 @@ export class Anaconda {
        const crease=gaussian((a-lip(u))/.01)*(1-smooth((u-.035)/.012))
        const brow=gaussian((u-.022)/.008)*gaussian((a-.128)/.058)
        const dorsal=cos(tau*a),jaw=1-smooth(u/.06)
-       this.local[k]=sin(tau*v)*(width+.011*socket-.009*crease)
-       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.014*socket+.014*brow-.012*nose
+       this.local[k]=sin(tau*v)*(width+.013*socket-.009*crease)
+       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.017*socket+.014*brow-.012*nose
      }
    }
  }

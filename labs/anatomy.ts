@@ -12,7 +12,7 @@ function membrane(){
    const u=i/w,v=j/h,k=4*(i+w*j)
    const d=abs(1-2*v)
    const arc=(u-.43)*(.66+.34*d)+.004*sin(27*u+7*d)
-   const fibres=pow(.5+.5*cos(arc*537),5)
+   const fibres=pow(.5+.5*cos(arc*537),5)+.82*pow(.5+.5*cos(arc*98+.15*sin(d*35)),12)
    const grain=sin(87*i+29*j)*sin(11*i+97*j)
    const density=.55+.49*bell((d-.61)/.44)-.13*fibres+.06*grain-.08*cos(arc*101)
    bytes.set([104*density+24*d,56*density+15*d,51*density+9*d,255],k)
@@ -40,8 +40,8 @@ export function flightRig(group:T.Group){
    const height=jaw+.06*skull+.102*trunk-.04*Math.pow(u,5)
    for(let j=0;j<=32;j++){
      const a=2*PI*j/32,top=Math.max(0,-cos(a))
-     const crest=bell((u-.291)/.036)*pow(top,6)
-     body.xyz.setXYZ(i*33+j,x+.372*crest,y-height*cos(a)+.192*crest,sin(a)*width)
+     const crest=bell((u-.288)/.041)*pow(top,5)
+     body.xyz.setXYZ(i*33+j,x+.394*crest,y-height*cos(a)+.174*crest,sin(a)*width)
    }
  }
  body.commit();head.geometry=body.geo
@@ -74,6 +74,34 @@ export function flightRig(group:T.Group){
 }
 
 export function humpbackRig(group:T.Group){
+ const trunk=mesh(group,0),source=trunk.geometry.attributes.position
+ const skin=new Skin(188,48)
+ trunk.geometry=skin.geo
+ // Reconstruct between the original rings so the dorsal tubercles,
+ // blowhole, jaw crease and ventral pleats turn with the same spine.
+ const relief=new Float32Array(skin.xyz.count)
+ for(let i=0;i<=188;i++)for(let j=0;j<=48;j++){
+   const u=i/188,v=Math.abs(j/48-.5)
+   const head=1-T.MathUtils.smoothstep(u,.175,.25)
+   const throat=T.MathUtils.smoothstep(v,.26,.34)*(1-T.MathUtils.smoothstep(u,.21,.46))
+   const pleats=Math.cos(2*PI*(v*19+.16*Math.sin(u*8)))
+   const pleat=.021*pleats*throat
+   const jaw=-.036*head*bell((v-.255-.023*sin(u*14))/.014)
+   const blow=bell((u-.171)/.014)*bell((v-.021)/.019)
+   const bumps=.038*head*pow(Math.max(0,cos(u*208+6*v)),5)*pow(Math.max(0,cos(45*v)),6)
+   relief[i*49+j]=(pleat+jaw-.053*blow+bumps)*T.MathUtils.smoothstep(u,0,.03)
+ }
+ function contour(){
+   for(let i=0;i<=188;i++)for(let j=0;j<=48;j++){
+     const k=Math.floor(i/2)*25+Math.floor(j/2),l=k+i%2*25,b=j%2
+     const d=relief[i*49+j],a=PI*j/24
+     skin.xyz.setXYZ(i*49+j,
+       .25*(source.getX(k)+source.getX(l)+source.getX(k+b)+source.getX(l+b)),
+       .25*(source.getY(k)+source.getY(l)+source.getY(k+b)+source.getY(l+b))-d*cos(a),
+       .25*(source.getZ(k)+source.getZ(l)+source.getZ(k+b)+source.getZ(l+b))+d*sin(a))
+   }
+   skin.commit()
+ }
  const fins=[1,2,3,4].map((id)=>{
    const m=mesh(group,id),guide=m.geometry.attributes.position
    const surface=new Skin(66,24)
@@ -81,6 +109,7 @@ export function humpbackRig(group:T.Group){
    return {surface,guide,tail:id>2,sign:id%2?1:-1}
  })
  return ()=>{
+   contour()
    // Interpolate the animated fin centreline, then loft a swept airfoil
    // with a fleshy shoulder, leading tubercles and a scalloped fluke.
    for(const {guide,surface,tail,sign} of fins){

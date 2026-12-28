@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {tailFan,birdCoat} from './feathers'
 import {Skin} from '../src/engine3d/wildlife'
 const {PI,sin,cos,abs,pow}=Math
 
 // UV runs along each rachis. Pale bands break up at the vane margins.
-function flightFeather(){
+function flightFeather(kind:'eagle'|'tropic'|'gull'){
  const n=256,data=new Uint8Array(n*n*4)
  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
    const u=i/n,v=abs(j-n/2)*2/n
@@ -13,7 +14,9 @@ function flightFeather(){
    const dust=sin(513*i+23*j)*cos(229*j)
    const edge=pow(v,6)
    const value=35+tip*(32+61*bar+34*edge)+5*barb+13*dust+39*Math.exp(-v*48)
-   data.set([value,value*.81,value*.65,255],4*(i+j*n))
+   const pale=55+tip*143+8*barb+6*dust
+   data.set(kind==='gull'?[pale,pale+6,pale+14,255]:kind==='tropic'?
+     [value*.57,value*1.12,value*1.05,255]:[value,value*.81,value*.65,255],4*(i+j*n))
  }
  const map=new T.DataTexture(data,n,n)
  map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
@@ -21,20 +24,23 @@ function flightFeather(){
  return new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.88})
 }
 
-export function plumage(group:T.Group){
+export function plumage(group:T.Group,kind:'eagle'|'tropic'|'gull'='eagle'){
+ const coat=(group.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material
+ coat.map=birdCoat(kind)
  const body=(group.children[0] as T.Mesh).geometry
  const p=body.attributes.position
  for(let i=0;i<p.count;i++){
    const u=body.attributes.uv.getX(i)
    if(u>.32)continue
    // Short, recurved upper mandible and a fuller crown.
-   const beak=1-T.MathUtils.smoothstep(u,.02,.21)
+   const beak=(kind==='eagle'?1:.54)*(1-T.MathUtils.smoothstep(u,.02,.21))
    p.setX(i,p.getX(i)+.125*beak)
-   p.setY(i,p.getY(i)-.073*Math.exp(-((u/.045)**2)))
+   p.setY(i,p.getY(i)-(kind==='eagle'?.073:.02)*Math.exp(-((u/.045)**2)))
    p.setZ(i,p.getZ(i)*(1+.33*beak))
  }
  body.computeVertexNormals()
- const feathers=flightFeather()
+ const feathers=flightFeather(kind)
+ const tail=tailFan(group,kind,feathers)
  const wings=[1,2].map(id=>{
    const base=(group.children[id] as T.Mesh).geometry
    const guide=base.attributes.position,sign=id===1?-1:1
@@ -57,8 +63,8 @@ export function plumage(group:T.Group){
        const outer=T.MathUtils.smoothstep(u,.61,1)
        root.fromBufferAttribute(guide,k+3);tip.fromBufferAttribute(guide,k+9)
        ray.subVectors(tip,root)
-       ray.x=.51-.15*outer-.25*outer*outer
-       ray.z+=sign*(.048+.43*outer)
+       ray.x=(.51-.15*outer-.25*outer*outer)*(kind==='eagle'?1:.88)
+       ray.z+=sign*(.048+outer*(kind==='gull'?.32:.43))
        ray.y+=.048*outer*sin(f*.91+root.y*4)
        for(let i=0;i<=rows;i++){
          const t=i/rows,w=(.086-.029*outer)*pow(sin(PI*t),.48)
@@ -79,5 +85,5 @@ export function plumage(group:T.Group){
      base.computeVertexNormals();sheet.commit()
    }
  })
- return ()=>{for(const bend of wings)bend()}
+ return (t=0)=>{for(const bend of wings)bend();tail(t,group.rotation.x)}
 }
