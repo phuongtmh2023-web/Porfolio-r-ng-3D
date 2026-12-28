@@ -113,6 +113,10 @@ void main(){
 export const oceanFS=screenMask+`
 uniform sampler2D surface;
 uniform sampler2D spume;
+#ifdef OPEN_SEA
+uniform sampler2D coast;
+uniform float seam;
+#endif
 uniform vec3 deepColor;
 uniform vec3 lightColor;
 uniform vec3 sun;
@@ -153,7 +157,17 @@ void main(){
    // Two scales sampled from the same open-water swatch in metres.
    vec2 st=at*vec2(.49,.83)+slope*.58+vec2(-.036*drift,.09*time);
    vec3 base=texture2D(surface,st).rgb*.51+texture2D(surface,st*.581+vec2(.53,.09*time)).rgb*.49;
-   base*=.85+.16*grain+.09*sin(st.y*5.+sin(st.x));
+   base*=.82+.14*grain+.07*sin(st.y*5.+sin(st.x));
+   // A single projected shoreline reflection. Slope controls the lookup,
+   // with mip-filtered capillary detail instead of a second scene pass.
+   vec2 current=at*vec2(.31,.52)+vec2(-.06*drift,.113*time);
+   float ripple=texture2D(spume,current).r-.5;
+   vec3 bounce=reflect(-view,normal);
+   vec2 ray=vec2(.5+.69*bounce.x,abs(bounce.y)*.86);
+   ray+=vec2(.28,.65)*ripple;
+   vec3 coastLight=sqrt(max(vec3(0.),texture2D(coast,clamp(ray,.005,.995)).rgb));
+   base=mix(base,coastLight,clamp(.12+fresnel*.53+.23*ripple,.07,.68));
+   base+=vec3(.42,.68,.71)*ripple*(.44+.2*depth);
    base+=lightColor*lightPath*(.043+.11*fresnel);
  #else
    vec3 base=texture2D(surface,uv+offset*vec2(1./1280.,1./720.)*(1.-depth*.72)).rgb;
@@ -179,7 +193,12 @@ void main(){
  float agitation=detail.z+.08*max(.0,detail.x-.1);
  col+=moon*vec3(.02,.27,.36)*smoothstep(.02,.12,agitation)*smoothstep(-.4,.71,grain);
  #ifdef OPEN_SEA
-   gl_FragColor=vec4(col,1.-smoothstep(48.,150.,at.y));
+   // Allow a narrow glimpse through the pressure ridge only. Away from
+   // contact, the same mesh fully occludes the submerged body.
+   float wakeEdge=smoothstep(.06,.48,contactShade)*(1.-smoothstep(.58,1.,contactShade));
+   col+=vec3(.43,.59,.60)*wakeEdge*smoothstep(.71,.94,density)*.61;
+   float shore=smoothstep(seam-.047,seam-.002,1.-uv.y);
+   gl_FragColor=vec4(col,(1.-.22*contactShade)*shore);
  #else
    gl_FragColor=vec4(col,inside*.97);
  #endif

@@ -73,7 +73,9 @@ Giữ mã truy cập, tệp môi trường, dữ liệu cá nhân chưa duyệt 
 
 Chạy `npm run dev` rồi mở `/labs/sea.html` hoặc `/labs/creature.html` trên máy cục bộ. Cả hai trang thử độc lập với danh mục công khai.
 
-- Trong cảnh cảng, thử cố định tàu, tạo sóng, nhìn sát mạn rồi về boong và thêm rương Harbor.
+- Trong cảnh biển, chọn lãnh địa và bấm Ngắm sinh vật để xem cận cảnh. Bấm Về boong để trở lại tàu. Sát mạn và Tạo sóng dùng để kiểm tra va chạm. Đổi lãnh địa sẽ mở lại trang thử. Nút Thêm rương dựng rương của cảnh đang xem.
 - Trong xưởng sinh vật, kéo để xoay, cuộn để phóng to, đổi ánh sáng và dùng thanh thời gian. Chỉ một loài được dựng mỗi lần. Mỗi mẫu xuất GLB chuyển động 3 giây từ vị trí chọn, gồm 25 tư thế nội suy.
 - Chạy `node labs/export.mjs` để tạo hai HTML tự chứa ở `dist/labs`. Các tệp thử này không chứa nội dung CMS.
 - Khi có Playwright Core và biến `CHROME_BIN`, sau khi build chạy `node tests/carousel.cjs` để kiểm tải sách chậm và `node tests/reversal.cjs` để kiểm đổi hướng. Sau khi xuất hai lab, chạy `node tests/lab-qa.cjs` và `node tests/encounters.cjs` để nạp lại và kiểm chuyển động cả sáu GLB. Dùng `node tests/emerald.cjs` để ghi thời gian chờ Emerald và số lệnh vẽ.
+
+Chạy `node tests/background.cjs` để đối chiếu lớp nước với khung ảnh nền ở 15 cấu hình. Chạy `node tests/seascape.cjs` sau khi xuất hai lab để kiểm tra 5 cảnh 3D ngoại tuyến. Kết quả mặc định nằm trong `dist/background` và `dist/seascape`.

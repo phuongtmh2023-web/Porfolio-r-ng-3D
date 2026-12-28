@@ -117,7 +117,7 @@ export class Anaconda {
      }
    }
  }
- pose(points:T.Vector3[]){
+ pose(points:T.Vector3[],water?:(x:number,z:number)=>number){
    // Reconstruct a length-constrained spine. Limit curvature so the inner
    // radius of a bend stays larger than the body radius, even on a U-turn.
    const path=this.curve.points
@@ -134,6 +134,19 @@ export class Anaconda {
      const angle=this.direction.angleTo(d)
      this.direction.lerp(d,min(.82,.118/max(.001,angle))).normalize()
      path[i].copy(path[i-1]).addScaledVector(this.direction,ds)
+   }
+   // Keep the transported spine on the sampled swell. Preserve the
+   // guide's dive and land poses. Only the head can lift clear of a crest.
+   if(water){
+     for(let i=0;i<path.length;i++){
+       const u=i/(path.length-1),p=path[i],wet=1-smooth((-p.z-10.9)/1.6)
+       const surface=water(p.x,-p.z)
+       const lift=exp(-35*u)
+       const constraint=wet*smooth((p.y-surface+.54)/.31)
+       const draft=.118+.028*sin(u*21)-.09*lift
+       const target=surface-draft+lift*min(.23,max(0,points[0].y-surface))
+       p.y+=(target-p.y)*constraint*.86
+     }
    }
    const {rows,cols,xyz}=this.loft
    const {point,tangent,side,up}=this

@@ -28,3 +28,6 @@
 - Tệp thử riêng, chưa đưa lên website. Tiếp theo kiểm Emerald và thời gian khựng trên GPU thật trước khi tích hợp.
 - V26.3 B1 PASS tests/background.cjs, Chromium 158 SwiftShader. Năm cảnh × 960×380, 390×844, 960×540. Sai lệch dọc lớn nhất ở 3 điểm tính theo khung CSS giảm 28,98 xuống dưới 0,01 px. Không đo sai số của từng nét vẽ.
 - Trong ứng dụng, host WebGL theo đúng mốc 60% của ảnh nền. Bọt vỡ theo trường nhiễu, giọt dừng khi rơi lại vào sóng. Điều chỉnh nhịp cập nhật sinh vật và độ sâu thân, vây cá voi.
+- V26.3 B2/C PARTIAL. labs/sea.ts ghép thử 5 bờ xa, một tàu 3D và một mặt biển. labs/passage.ts lấy điểm trên thân rắn, labs/breath.ts tạo hơi cá voi. Khi ngắm sinh vật tách cận cảnh, ẩn tàu. Đổi cảnh nạp lại trang lab.
+- PASS tests/seascape.cjs trên Chromium SwiftShader offline. Năm cảnh ở 920×520, sát mạn và dọc 390×844 tại Emerald. Không ghi nhận lỗi JS, tải tệp hay WebGL. 14 kiểm thử Node và đọc offline đạt.
+- Chưa tích hợp model lab vào portfolio. Bờ xa còn dùng ảnh, chưa kiểm hết hành vi hoặc GPU điện thoại. Cần duyệt khớp cánh, đường bơi, phản xạ và giao tàu trước tích hợp.

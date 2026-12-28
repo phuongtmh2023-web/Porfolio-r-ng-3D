@@ -16,3 +16,5 @@ Humpback,labs/anatomy.ts,26.2,original-project,lab-only,m,Y,path-loft,Pass-3s-25
 Eagle,labs/plumage.ts,26.2,original-project,lab-only,m,Y,wing-guide,Pass-3s-25-morph-keys,6647-vertices
 Gull-tropic,labs/performance.ts,26.2,project,lab-only,m,Y,wing-surface,Pass-3s-25-morph-keys,1817-vertices
 Spume,src/engine3d/spume.ts,26.3,original-project,shared,px,,,flow,256x256
+Seascape,labs/passage.ts,26.3,original-project,lab-only,m,Y,shared-ocean,encounters,active-world-only
+Blow,labs/breath.ts,26.3,original-project,lab-only,m,Y,shader,blow,112-points

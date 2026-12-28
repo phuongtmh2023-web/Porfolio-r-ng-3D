@@ -10,7 +10,10 @@ for(const name of process.argv.slice(3).length?process.argv.slice(3):['sea','cre
  const result=await build({entryPoints:['labs/'+name+'.ts'],outdir:out,write:false,bundle:true,format:'iife',minify:true,
    define:{'process.env.NODE_ENV':'"production"'}})
  let js=result.outputFiles.find(f=>f.path.endsWith('.js')).text
- if(name==='sea')js=js.replace('/images/world-1.webp',()=> 'data:image/webp;base64,'+readFileSync('public/images/world-1.webp').toString('base64'))
+ if(name==='sea')for(let i=1;i<=5;i++){
+   const url='/images/world-'+i+'.webp'
+   js=js.replaceAll(url,()=> 'data:image/webp;base64,'+readFileSync('public'+url).toString('base64'))
+ }
  const html=page.replace('<body>',()=>'<style>'+css+'</style><body>').replace(/<script type="module"[^>]+><\/script>/,()=>'<script>'+js.replaceAll('</script','<\\/script')+'</script>')
  writeFileSync(resolve(out,name+'-lab.html'),html)
 }
