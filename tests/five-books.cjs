@@ -50,10 +50,11 @@ try{
    await ready(i)
    const stats=await p.evaluate(()=>({feedback,next,ready:Math.round(performance.now()-start),counts,tasks:tasks.length,heap:performance.memory?.usedJSHeapSize,gl:__lt.stage.renderer.getContext().getError(),mem:__lt.stage.renderer.info.memory,uuid:__lt.stage.chest.root.uuid,pose:[__lt.stage.cam.az,__lt.stage.cam.el,__lt.stage.cam.dist]}))
    console.log('SELECT',i,JSON.stringify(stats))
-   if(done.has(c)||process.env.NO_OPEN)continue
+   if(done.has(c))continue
    done.add(c)
    await p.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.fauna===String(i),i)
    await shot('idle'+i)
+   if(process.env.NO_OPEN)continue
    await click('.pt-method button')
    await p.waitForFunction(()=>__lt.phase==='reading'&&document.querySelector('.reader-hud')&&!__lt.book.busy)
    console.log('OPENED',i)

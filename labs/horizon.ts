@@ -10,7 +10,7 @@ const crops=[
 export function horizon(plate:HTMLImageElement,world:number,motion:SkyMotion){
  const [left,bottom,right,target]=crops[world]
  const paint=document.createElement('canvas')
- paint.width=1280;paint.height=720
+ paint.width=right-left;paint.height=bottom
  const ctx=paint.getContext('2d')!
  const band=document.createElement('canvas')
  band.width=right-left;band.height=bottom
@@ -25,13 +25,13 @@ export function horizon(plate:HTMLImageElement,world:number,motion:SkyMotion){
  function blend(from:T.CanvasTexture|null){
    outgoing=from;begin=previous=-1
  }
- function update(camera:T.PerspectiveCamera,t:number){
-   if(previous<0||t-previous>=(outgoing?1/30:1/18)){
+ function update(camera:T.PerspectiveCamera,t:number,low=false){
+   if(previous<0||t-previous>=(outgoing?1/30:low?1/12:1/18)){
      if(begin<0)begin=t
      previous=t
-     ctx.setTransform(1280/500,0,0,1280/500,0,0)
+     ctx.setTransform(1280/500,0,0,1280/500,-left,0)
      motion(ctx,world,t,plate,true,left,right)
-     g.drawImage(plate,-left,0);g.drawImage(paint,-left,0)
+     g.drawImage(plate,-left,0);g.drawImage(paint,0,0)
      if(outgoing){
        const alpha=1-T.MathUtils.smoothstep(t-begin,0,.58)
        if(alpha>0){

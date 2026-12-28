@@ -89,19 +89,19 @@ const sections=[
  [.73,.151,.133],[.9,.078,.069],[.98,.022,.023],[1,.001,.001]
 ]
 // Keep paint jobs short enough to interleave with chest and reader input.
-export async function prepareAnaconda(){
+export async function prepareAnaconda(distant=false){
  const job=skin()
  for(;;){
    const begin=performance.now()
    do{
      const item=job.next()
-     if(item.done)return new Anaconda(item.value)
+     if(item.done)return new Anaconda(item.value,distant)
    }while(performance.now()-begin<3)
    await new Promise<void>(resolve=>setTimeout(resolve,0))
  }
 }
 export class Anaconda {
- private loft=new Skin(248,64)
+ private loft:Skin
  readonly mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  private curve=new T.CatmullRomCurve3()
  private point=new T.Vector3()
@@ -111,8 +111,12 @@ export class Anaconda {
  private tangent=new T.Vector3()
  private side=new T.Vector3()
  private up=new T.Vector3()
- private local=new Float32Array(this.loft.xyz.count*2)
- constructor(material:T.MeshStandardMaterial){
+ private local:Float32Array
+ // Fixed observation distances on the portfolio deck. The lab camera and
+ // GLB retain the close-up topology and use the same UVs and cross sections.
+ constructor(material:T.MeshStandardMaterial,distant=false){
+   this.loft=distant?new Skin(156,24):new Skin(248,64)
+   this.local=new Float32Array(this.loft.xyz.count*2)
    this.mesh=new T.Mesh(this.loft.geo,material)
    this.mesh.name='Eunectes'
    this.mesh.frustumCulled=false
@@ -134,6 +138,11 @@ export class Anaconda {
        this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.017*socket+.014*brow-.012*nose
      }
    }
+ }
+ center(f:number,out:T.Vector3){
+   const {rows,cols,xyz}=this.loft
+   const k=Math.round(rows*(f<.06?f/.24:.25+(f-.06)*.75/.94))*(cols+1),j=k+cols/2
+   return out.set((xyz.getX(k)+xyz.getX(j))*.5,(xyz.getY(k)+xyz.getY(j))*.5,(xyz.getZ(k)+xyz.getZ(j))*.5)
  }
  pose(points:T.Vector3[],water?:(x:number,z:number)=>number,offshore=0){
    // Reconstruct a length-constrained spine. Limit curvature so the inner

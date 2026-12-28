@@ -13,12 +13,12 @@ const arrival=[12,22,7,9,15.3]
 const peak=[6,34.1,4.7,6,15.3]
 type Uniforms=Record<string,T.IUniform>
 export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray:Spray,status?:HTMLOutputElement|null){
- const deck=status===undefined,offshore=deck?3.2:0
+ const deck=status===undefined,offshore=deck?(world===4?5.6:3.2):0
  const snake=world===1,whale=world===4
  const skins:Kind[]=whale?['whale','fin']:snake?['snake','tropic']:[birds[world]]
  while(!skins.every(prepared))await new Promise<void>(r=>setTimeout(r,15))
  const swimmer=snake||whale?new Marine(snake,uniforms,offshore):null
- const serpent=snake?await prepareAnaconda():null
+ const serpent=snake?await prepareAnaconda(deck):null
  const bird=whale?null:new Flyer(birds[world],uniforms)
  const asset=serpent?.mesh??swimmer?.group
  const mist=whale?breath(scene):null
@@ -77,15 +77,11 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
    focus.copy(points[snake?7:22])
    // Use the deformed skin, not the guiding path, for the wake. The
    // snake has a nonlinear longitudinal UV layout around its head.
-   const pos=serpent?.mesh.geometry.attributes.position
    const radius=snake?.194:.72
    for(let i=0;i<7;i++){
      const k=4*i,f=i/6
-     if(pos){
-       const row=Math.round(248*(f<.06?f/.24:.25+(f-.06)*.75/.94))*65
-       sample.set((pos.getX(row)+pos.getX(row+32))*.5,(pos.getY(row)+pos.getY(row+32))*.5,
-         (pos.getZ(row)+pos.getZ(row+32))*.5)
-     }else sample.copy(points[Math.round(f*(points.length-1))])
+     if(serpent)serpent.center(f,sample)
+     else sample.copy(points[Math.round(f*(points.length-1))])
      const r=radius*(i===6?.21:i===5?.52:i===0?.66:1)
      const gap=Math.abs(sample.y-ocean.height(sample.x,-sample.z))
      spine[k]=sample.x;spine[k+1]=-sample.z

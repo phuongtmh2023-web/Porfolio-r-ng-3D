@@ -309,7 +309,7 @@ export class Marine{
  }
  private swimWhale(t:number){
    const points=this.body.path
-   const x=13-(t-6)*.95-this.offshore*1.98
+   const x=13-(t-6)*.95-Math.min(6.35,this.offshore*1.98)
    for(let i=0;i<points.length;i++){
      const u=i/(points.length-1),p=points[i],a=t-4.8*u
      const z=8.1+this.offshore-2.3*envelope(a,10,17,23,32)+.8*cos(.26*a)

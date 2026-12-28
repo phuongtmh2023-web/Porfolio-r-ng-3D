@@ -296,9 +296,33 @@ function rgb(hex:number){return new T.Color(hex).convertLinearToSRGB()}
 // The main renderer can leave a multi-million triangle chest asleep.
 // One shared transparent environmental pass serves all five territories.
 export class Tide{
- private r=new T.WebGLRenderer({alpha:true,powerPreference:'high-performance',antialias:true})
+ private r=new T.WebGLRenderer({alpha:true,powerPreference:'high-performance',antialias:false})
  private scene=new T.Scene()
  private vessel=ship()
+ // Relative camera/rail geometry is invariant. Resolve MSAA once in deck
+ // space, then reuse it while the ship rides the swell in world space.
+ private deckScene=new T.Scene()
+ private deckKey=this.makeKey()
+ private deckFill=new T.HemisphereLight(0xe8f5ff,0xaa7951)
+ private deckImage=new T.WebGLRenderTarget(1,1,{samples:4,colorSpace:T.SRGBColorSpace})
+ private dirty=true
+ private lamp=new T.Vector3()
+ private plate=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,depthTest:false,premultipliedAlpha:true,
+   uniforms:{deck:{value:this.deckImage.texture},lamp:{value:this.lamp},flame:{value:0}},
+   vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+   fragmentShader:`uniform sampler2D deck;uniform vec3 lamp;uniform float flame;
+    varying vec2 v;
+    void main(){
+      vec4 c=texture2D(deck,v);
+      if(c.a<.001)discard;
+      vec2 d=(v-lamp.xy)*vec2(lamp.z,1.);
+      c.rgb+=vec3(1.,.43,.067)*flame*exp(-dot(d,d)*210.)*c.a;
+      gl_FragColor=vec4(c.rgb/c.a,c.a);
+      #include <colorspace_fragment>
+      #include <premultiplied_alpha_fragment>
+    }`
+ }))
  private banks=new Map<number,Bank>()
  private disposed=false
  private cover=new T.DataTexture(new Uint8Array([255,255,0,255]),1,1)
@@ -313,12 +337,19 @@ export class Tide{
    sun:{value:new T.Vector3()},deepColor:{value:new T.Color()},lightColor:{value:new T.Color()},
    density:{value:1},moon:{value:0}
  }
- private water=new T.Mesh(new T.PlaneGeometry(1,1,160,100),new T.ShaderMaterial({
+ private wide=new T.PlaneGeometry(1,1,160,100)
+ private narrow=new T.PlaneGeometry(1,1,78,90)
+ private water=new T.Mesh(this.wide,new T.ShaderMaterial({
    uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,defines:{OPEN_SEA:1}
  }))
  private spray=new Spray(this.scene,this.u)
  private wildlife=new Wildlife(this.scene,this.u)
- private key=new T.DirectionalLight(0xffedd9,2.15)
+ private makeKey(){
+   const light=new T.DirectionalLight(0xffedd9,2.15)
+   light.position.set(4,5,-6)
+   return light
+ }
+ private key=this.makeKey()
  private fill=new T.HemisphereLight(0xe8f5ff,0x5c7881,1.46)
  private world=-1
  private meter=this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2')
@@ -331,17 +362,18 @@ export class Tide{
  private lastDraw=0
  private locked=false
  constructor(){
-   this.key.position.set(4,5,-6)
-   this.key.castShadow=true
-   Object.assign(this.key.shadow.camera,{left:-6,right:6,top:6,bottom:-6})
-   this.key.shadow.camera.updateProjectionMatrix()
-   this.key.shadow.mapSize.setScalar(1024)
-   this.key.shadow.normalBias=.01
-   this.r.shadowMap.enabled=true
+   this.deckKey.castShadow=true
+   Object.assign(this.deckKey.shadow.camera,{left:-6,right:6,top:6,bottom:-6})
+   this.deckKey.shadow.camera.updateProjectionMatrix()
+   this.deckKey.shadow.mapSize.setScalar(1024)
+   this.deckKey.shadow.normalBias=.01
+   this.r.shadowMap.enabled=false
    this.r.shadowMap.type=T.PCFShadowMap
    this.r.shadowMap.autoUpdate=false
    this.cover.needsUpdate=true
-   this.scene.add(this.vessel.root)
+   this.deckScene.add(this.vessel.root,this.deckKey,this.deckFill)
+   this.plate.frustumCulled=false;this.plate.renderOrder=100
+   this.scene.add(this.plate)
    this.vessel.root.add(this.camera)
    this.fill.groundColor.setHex(0xaa7951)
    this.water.frustumCulled=false;this.water.renderOrder=1
@@ -351,6 +383,7 @@ export class Tide{
    this.r.domElement.setAttribute('aria-hidden','true')
    this.r.domElement.addEventListener('webglcontextlost',()=>{this.queries=[]})
    this.r.domElement.addEventListener('webglcontextrestored',()=>{
+     this.dirty=true
      this.meter=this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2')
    })
  }
@@ -386,10 +419,31 @@ export class Tide{
      this.key.color.setHex([0xffd29b,0xe1fff2,0xffdc95,0xff7c4d,0xaacaff][i])
      this.key.intensity=i===4?2.45:3.8
      this.fill.intensity=i===4?.94:1.75
-     this.r.shadowMap.needsUpdate=true
+     this.dirty=true
      this.lastDraw=0
    }
    if(this.r.domElement.parentNode!==host)host.appendChild(this.r.domElement)
+ }
+ private deck(w:number,h:number,t:number){
+   const target=this.deckImage,r=this.r,root=this.vessel.root
+   if(this.dirty||target.width!==w||target.height!==h){
+     target.setSize(w,h)
+     this.deckKey.color.copy(this.key.color)
+     this.deckKey.intensity=this.key.intensity
+     this.deckFill.intensity=this.fill.intensity
+     root.position.y=0;root.rotation.set(0,0,0)
+     this.vessel.light(0)
+     r.setRenderTarget(target)
+     r.shadowMap.enabled=r.shadowMap.needsUpdate=true
+     try{r.render(this.deckScene,this.camera)}
+     finally{r.setRenderTarget(null);r.shadowMap.enabled=false}
+     root.getObjectByName('Storm lantern')!.getWorldPosition(this.lamp)
+     this.lamp.y+=.215
+     this.lamp.project(this.camera).multiplyScalar(.5).addScalar(.5)
+     this.lamp.z=w/h
+     this.dirty=false
+   }
+   this.plate.material.uniforms.flame.value=.038*Math.sin(t*8.3)+.021*Math.sin(t*14.7+.5)
  }
  private sample(now:number){
    const gl=this.r.getContext() as WebGL2RenderingContext,e=this.meter
@@ -403,7 +457,7 @@ export class Tide{
      }
    }
    const dt=now-this.previous;this.previous=now
-   if(dt>0&&dt<1000){
+   if(dt>0&&dt<2000){
      this.slow=dt>25||gpu>8?this.slow+1:Math.max(0,this.slow-1)
      this.spare=dt<19&&gpu<5?this.spare+1:0
      if(this.slow>10)this.low=true
@@ -427,17 +481,19 @@ export class Tide{
    const camera=this.camera,root=this.vessel.root
    // Deck and camera share a rigid pose. The parent CSS transform provides
    // the residual roll for both this view and the portfolio chest renderer.
-   root.position.y=still?0:b.rise/6.6
-   root.rotation.set(still?0:b.pitch/19,0,still?0:-b.bank/23)
-   camera.aspect=w/h
+   camera.aspect=span/720
+   this.water.geometry=camera.aspect<.8?this.narrow:this.wide
    camera.fov=camera.aspect<1?55:48
    camera.position.set(0,2.45,6)
    camera.rotation.set(camera.aspect<1?-.17:-.14,0,0)
    camera.updateProjectionMatrix()
    const half=500*camera.aspect*Math.tan(camera.fov*Math.PI/360)
    u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(-half-48,half+48)
-   u.seam.value=this.cache.get(i)!.sky.update(camera,ocean.seconds)
-   this.vessel.light(ocean.seconds)
+   u.seam.value=this.cache.get(i)!.sky.update(camera,ocean.seconds,this.low)
+   this.deck(Math.ceil(span*pixels/1280),Math.round(720*pixels/1280),ocean.seconds)
+   root.position.y=still?0:b.rise/6.6
+   root.rotation.set(still?0:b.pitch/19,0,still?0:-b.bank/23)
+   root.updateMatrixWorld()
    u.eye.value=camera.position.y;u.density.value=k
    u.drift.value=weather(i,ocean.seconds).drift;u.time.value=ocean.seconds
    this.wildlife.update(i,start,start+span,this.low,still,this.spray,true)
@@ -461,7 +517,10 @@ export class Tide{
    this.wildlife.dispose()
    this.banks.forEach(slot=>{slot.scene.removeFromParent();if(slot.active)releaseGroup(slot.scene)})
    this.cache.forEach(t=>{t.surface.dispose();t.sky.texture.dispose()})
-   releaseGroup(this.scene)
+   if(this.water.geometry!==this.narrow)this.narrow.dispose()
+   else this.wide.dispose()
+   releaseGroup(this.scene);releaseGroup(this.deckScene)
+   this.deckImage.dispose();this.deckKey.shadow.dispose()
    this.r.dispose();this.r.domElement.remove()
  }
 }
