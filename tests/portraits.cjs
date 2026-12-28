@@ -14,7 +14,23 @@ fs.mkdirSync(out,{recursive:true})
    await p.screenshot({path:out+'/'+kind+suffix+'.jpg',quality:95})
   }
   await shot()
-  if(await p.locator('#head').isVisible()){await p.locator('#head').click();await shot('-face')}
+  if(await p.locator('#head').isVisible()){
+   await p.locator('#head').click()
+   await shot('-face')
+   if(process.env.QA_POSES){
+     const marine=kind==='whale'||kind==='snake'
+     const time={snake:31.71,whale:24.4,gull:2.1,tropic:1.2,eagle:2.4,pterosaur:1.84}[kind]
+     if(kind!=='snake')await p.locator('#head').click()
+     await p.locator('input[type=range]').evaluate((range,v)=>{
+       range.valueAsNumber=v
+       range.dispatchEvent(new Event('input'))
+     },100*(time-(marine?8:0))/(marine?(kind==='snake'?57:33):84))
+     await p.locator('#light').click()
+     await shot('-pose')
+     const err=await p.locator('canvas').evaluate(c=>c.getContext('webgl2').getError())
+     if(err)throw Error(kind+' WebGL '+err)
+   }
+  }
  }
  }finally{await b.close()}
 })()

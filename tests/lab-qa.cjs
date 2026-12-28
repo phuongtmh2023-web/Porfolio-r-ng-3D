@@ -15,6 +15,9 @@ const {chromium}=require('playwright-core'),fs=require('fs'),esbuild=require('es
  const js=(await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";import * as T from "three";window.testAsset=async buffer=>{
  const gltf=await new GLTFLoader().parseAsync(buffer,""),o=gltf.scene.getObjectByName("Eunectes")
  const m=new T.AnimationMixer(gltf.scene);m.clipAction(gltf.animations[0]).play();m.setTime(1.5)
+ const tongue=gltf.scene.getObjectByName("Tongue")
+ const keys=tongue.geometry.morphAttributes.position
+ if(keys.length!==25||!keys.some(k=>k.array.some((x,i)=>Math.abs(x-keys[0].array[i])>.01)))throw Error('Static or missing tongue')
  return [gltf.animations.length,gltf.animations[0].duration,o.geometry.attributes.position.count,o.morphTargetInfluences.length,o.morphTargetInfluences[12],o.material.map.image.width,!!o.material.normalMap,!!o.material.roughnessMap]
 }`},bundle:true,write:false})).outputFiles[0].text
  await page.addScriptTag({content:js})

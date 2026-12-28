@@ -40,3 +40,5 @@ V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and
 - Đo riêng nền Emerald bằng tests/tide-sample.cjs, Chromium 158 SwiftShader 390×844 DPR 1 mobile, bỏ 38 lần vẽ đầu, lấy 24 khoảng thời gian. V26.3 b7b9d68 đạt 9,14 FPS ở 300×648. Bản tích hợp b27f349 và bản tối ưu cùng dùng 246×531 thích ứng, từ 1,67 lên 5,57 FPS, P95 từ 1048 xuống 352 ms. Chưa đạt mục tiêu. Không suy rộng kết quả máy ảo sang điện thoại.
 
 - Xưởng sinh vật V26.5 • Chỉ thay rig, bề mặt và góc xem sinh vật. Giữ số phiên bản ứng dụng tại V26.4. Đã nạp lại 6 GLB chuyển động trong Chromium. Chạy node tests/portraits.cjs eagle gull tropic snake whale pterosaur sau khi xuất xưởng để kiểm tra góc toàn thân và cận đầu.
+
+- Xưởng V26.6 • Chi tiết da, vảy, lông và chuyển động cho 6 sinh vật. Không đổi phiên bản giao diện portfolio. Chạy node labs/export.mjs dist/labs creature để dựng riêng xưởng. Kiểm tra bằng tests/lab-qa.cjs, tests/encounters.cjs và QA_POSES=1 node tests/portraits.cjs snake whale eagle pterosaur gull tropic. GLB ba giây có 25, 37 hoặc 49 tư thế nội suy tùy loài.

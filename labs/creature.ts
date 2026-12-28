@@ -41,7 +41,7 @@ light.onclick=()=>{
 const marine=kind==='snake'||kind==='whale'
 const start=marine?kind==='snake'?8:8:0
 const stop=marine?kind==='snake'?65:41:84
-let t=marine?kind==='snake'?31:16:5
+let t=marine?kind==='snake'?31.02:16:5
 time.valueAsNumber=100*(t-start)/(stop-start)
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 let close=false
@@ -54,13 +54,13 @@ function frame(){
  const span=kind==='pterosaur'?6.69:kind==='eagle'?4.92:kind==='gull'?2.59:1.99
  if(close){
    const distance=kind==='whale'?5.26:kind==='pterosaur'?2.75:kind==='snake'?1.16:kind==='eagle'?1.12:1.28
-   camera.position.set(-.55,.23,1).normalize().multiplyScalar(distance*scale)
+   camera.position.set(-.55,kind==='snake'?.46:.23,1).normalize().multiplyScalar(distance*scale)
  }
- else if(marine)camera.position.set(-2,7.2,11.4).multiplyScalar(scale*(kind==='snake'?.86:1))
+ else if(marine)camera.position.set(-2,7.2,11.4).multiplyScalar(scale*(kind==='snake'?.78:1))
  else{
    const halfFov=Math.tan(camera.fov*Math.PI/360)
    const distance=span/(1.53*halfFov*Math.min(1.62,camera.aspect))
-   camera.position.set(-1,.32,.34).normalize().multiplyScalar(distance)
+   camera.position.set(-1,.59,.31).normalize().multiplyScalar(distance)
  }
  orbit.target.set(0,0,0);orbit.update()
 }
@@ -87,6 +87,7 @@ async function startRig(){
      old.dispose()
    }
  })
+ const articulate=kind==="eagle"||kind==="gull"||kind==="tropic"?plumage(asset as T.Group,kind):kind==="pterosaur"?flightRig(asset as T.Group):kind==="whale"?humpbackRig(asset as T.Group):null
  // GLTFExporter bakes tangent handedness with drawImage. Give it a
  // drawable source once, retaining the unflipped data texture UVs.
  asset.traverse(o=>{
@@ -100,7 +101,6 @@ async function startRig(){
    map.flipY=false;map.wrapT=old.wrapT;map.offset.copy(old.offset);map.repeat.copy(old.repeat)
    o.material.normalMap=map
  })
- const articulate=kind==='eagle'||kind==='gull'||kind==='tropic'?plumage(asset as T.Group,kind):kind==='pterosaur'?flightRig(asset as T.Group):kind==='whale'?humpbackRig(asset as T.Group):null
  scene.add(asset)
  const save=document.querySelector<HTMLButtonElement>('#export')!
  save.textContent='GLB chuyển động'
@@ -142,7 +142,10 @@ async function startRig(){
      status.value=state+' · '+t.toFixed(1)+' s'
    }else{
      bird!.update(world,t,noop,-1e4,1e4)
-     asset.position.set(0,0,0);asset.rotation.y=0
+     // The laboratory has a free-flight camera. The old perch distance
+     // compensation would make the eagle shrink after the first glide.
+     if(kind==='eagle')asset.scale.setScalar(1.12)
+     asset.position.set(0,0,0);asset.rotation.y=0;asset.rotation.x*=.56
      if(close){
        asset.rotation.set(0,0,0)
        asset.position.set(kind==='pterosaur'?.806:.59,kind==='pterosaur'?-.308:-.112,0)

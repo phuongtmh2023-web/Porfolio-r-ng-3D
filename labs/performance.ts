@@ -6,14 +6,15 @@ import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
 export async function exportPerformance(asset:T.Object3D,kind:string,age:number,end:number,pose:(t:number)=>void){
  const from=Math.min(end-3,age),root=new T.Group()
  root.name='Encounter'
- const samples=25,times:number[]=[],weights:number[]=[],turn:number[]=[]
+ const fps=kind==='gull'||kind==='tropic'?16:kind==='eagle'||kind==='pterosaur'?12:8
+ const samples=3*fps+1,times:number[]=[],weights:number[]=[],turn:number[]=[]
  const tracks:T.KeyframeTrack[]=[]
  const parts:{source:T.Mesh,mesh:T.Mesh,positions:T.BufferAttribute[],normals:T.BufferAttribute[]}[]=[]
  const initial=new T.Vector3()
  const previous=new T.Quaternion()
  try{
    for(let j=0;j<samples;j++){
-     pose(from+j/8)
+     pose(from+j/fps)
      if(!j){
        initial.copy(asset.position)
        asset.traverse(o=>{
@@ -21,7 +22,7 @@ export async function exportPerformance(asset:T.Object3D,kind:string,age:number,
          const material=o.material.clone()
          if(material.roughnessMap)material.metalnessMap=material.roughnessMap
          const mesh=new T.Mesh(o.geometry.clone(),material)
-         mesh.name=kind==='snake'?'Eunectes':kind+'_'+parts.length
+         mesh.name=kind==='snake'?(parts.length?'Tongue':'Eunectes'):kind+'_'+parts.length
          root.add(mesh)
          parts.push({source:o,mesh,positions:[],normals:[]})
        })
@@ -30,7 +31,7 @@ export async function exportPerformance(asset:T.Object3D,kind:string,age:number,
        positions.push(source.geometry.attributes.position.clone())
        normals.push(source.geometry.attributes.normal.clone())
      }
-     times.push(j/8)
+     times.push(j/fps)
      for(let k=0;k<samples;k++)weights.push(+(k===j))
      const q=asset.quaternion,sign=previous.dot(q)<0?-1:1
      previous.set(q.x*sign,q.y*sign,q.z*sign,q.w*sign)

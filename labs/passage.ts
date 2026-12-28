@@ -72,7 +72,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
    const points=swimmer.pose(event.t,event.travel)
    mist?.(event.t,points[16])
    if(serpent)serpent.pose(points,water,offshore,event.t)
-   else{swimmer.bendDry();fins!()}
+   else{swimmer.bendDry();fins!(event.t)}
    const head=points[0]
    focus.copy(points[snake?7:22])
    // Use the deformed skin, not the guiding path, for the wake. The

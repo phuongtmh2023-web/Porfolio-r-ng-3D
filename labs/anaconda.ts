@@ -1,3 +1,4 @@
+import {scent} from './scent'
 import * as T from 'three'
 import {Skin} from '../src/engine3d/wildlife'
 const {sin,cos,PI,exp,abs,min,max}=Math
@@ -12,7 +13,7 @@ const lengthAt=(s:number)=>s<.25?s*.24:.06+(s-.25)*(.94/.75)
 const lip=(u:number)=>.272+.022*sin(61*u)-.014*smooth((u-.023)/.012)
 function* skin(){
  const w=2048,h=384
- const albedo=new Uint8Array(w*h*4),relief=new Uint8Array(w*h*4),rough=new Uint8Array(w*h*4)
+ const albedo=new Uint8ClampedArray(w*h*4),relief=new Uint8ClampedArray(w*h*4),rough=new Uint8ClampedArray(w*h*4)
  for(let i=0;i<w;i++){
    if(i%8===0)yield
    const u=lengthAt(i/w)
@@ -23,24 +24,33 @@ function* skin(){
      const v=j/h,k=4*(i+j*w),a=abs(v-.5),noise=hash(i+j*w)
      // Staggered scale plates. The snout has larger, flatter shields.
      const neck=smooth((u-.033)/.033)
-     const row=v*48+.12*sin(260*u)+.16*sin(67*u+19*v)
+     const row=v*44+.1*sin(260*u)+.15*sin(67*u+19*v)
      const dy=row-Math.floor(row)-.5
      const phase=172*u+8*max(0,u-.06)+.5*Math.floor(row)+.18*cos(38*v)
      const rx=phase-Math.floor(phase)-.5
-     const rim=smooth((rx+.95*dy*dy-.26)/.24)
+     const seam=rx+.94*dy*dy
+     const rim=smooth((seam-.26)/.19)
+     const keel=gaussian(dy/.13)*smooth((.41-rx)/.32)
+     const facet=hash(Math.floor(row)*701+Math.floor(phase))
+     const verge=gaussian((seam-.23)/.082)
      const patina=sin(u*115+3*sin(26*v))*sin(v*57+sin(217*u))
-     let sheen=.99+.08*patina+.047*noise-.23*rim*(.43+.57*neck)
+     let sheen=.93+.087*patina+.036*noise+.155*facet+.064*keel+.085*verge-.29*rim*(.4+.6*neck)
      const belly=smooth((a-.267+.006*sin(480*u))/.097)
-     let r=87+129*belly,g=88+107*belly,b=46+86*belly
+     let r=78+131*belly,g=83+103*belly,b=40+75*belly
      const blotch=dx*dx+((v-.5-.092*(hash(n+6)-.5)+.009*sin(740*u))/(.105+.032*hash(n+4)))**2
      const spots=smooth((u-.061)/.012)*smooth((1+.12*sin(v*67)+.09*patina-blotch)/.18)
      r-=spots*67;g-=spots*66;b-=spots*32
-     const ring=((u-center+.001*sin(v*64))/(.009+.003*hash(n+3)))**2+((a-.242+.01*sin(n*3.8))/.044)**2
+     const spotPhase=n+(v>.5?19:0)
+     const focus=center+.004*(hash(spotPhase+3)-.5)
+     const sx=(u-focus+.0016*sin(v*81+spotPhase)+.0006*patina)/(.005+.006*hash(spotPhase+5))
+     const sy=(a-.242+.022*sin(spotPhase*3.8)+.005*patina)/(.031+.022*hash(spotPhase+91))
+     const ring=sx*sx+sy*sy+.41*sx*sy*sin(spotPhase*3.1)
      if(u>.061&&ring<1.1){
-       const ink=smooth((1.1-ring)*6),sand=smooth((.51-ring+.07*patina)*8)
+       const ink=smooth((1.1-ring)*5)
+       const sand=smooth((.21+.37*hash(spotPhase+12)-ring+.105*patina)*7)*(.71+.29*facet)
        r+=(26+119*sand-r)*ink;g+=(25+85*sand-g)*ink;b+=(15+38*sand-b)*ink
      }
-     let bump=.17+.14*neck,polish=.41+.19*noise+.11*rim+.06*patina
+     let bump=.13+.13*neck,polish=.5+.13*facet+.11*rim+.046*patina-.064*verge+.069*belly
      if(u<.066){
        // Large cephalic shields taper into offset rows of smaller scales.
        // The lower jaw has independent transverse labial plates.
@@ -85,22 +95,25 @@ function* skin(){
      const plate=sin(2*PI*(u*166+.48*cos(v*PI*2)))
      const lit=sheen*(1-.18*belly*Math.max(0,plate)**8)
      albedo.set([r*lit,g*lit,b*lit,255],k)
-     relief.set([128+153*bump*((2*rx-rim)*(1-belly)+belly*plate),128+149*bump*dy*(1+rim)*(1-belly),248,255],k)
-     rough.set([255,255*polish,255,255],k)
+     const nx=bump*((1.5*rx-.83*rim+.47*verge)*(1-belly)+belly*plate)
+     const ny=bump*dy*(1.78+rim+2.1*keel)*(1-belly)
+     const nz=127/Math.sqrt(1+nx*nx+ny*ny)
+     relief.set([128+nz*nx,128+nz*ny,128+nz,255],k)
+     rough.set([255,255*polish,0,255],k)
    }
  }
- const tex=(pixels:Uint8Array)=>{
-   const map=new T.DataTexture(pixels,w,h)
+ const tex=(pixels:Uint8ClampedArray)=>{
+   const map=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
    map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
    map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;return map
  }
  const map=tex(albedo);map.colorSpace=T.SRGBColorSpace
- return new T.MeshStandardMaterial({map,normalMap:tex(relief),roughnessMap:tex(rough),roughness:.88})
+ return new T.MeshStandardMaterial({map,normalMap:tex(relief),roughnessMap:tex(rough),roughness:.96})
 }
 const sections=[
  [0,.002,.001],[.001,.052,.029],[.004,.096,.052],[.011,.129,.073],
  [.022,.154,.085],[.031,.169,.093],[.042,.155,.09],[.055,.118,.081],
- [.08,.126,.11],[.19,.176,.15],[.34,.201,.172],[.54,.185,.162],
+ [.08,.126,.11],[.19,.187,.16],[.34,.219,.187],[.54,.204,.174],
  [.73,.151,.133],[.9,.078,.069],[.98,.022,.023],[1,.001,.001]
 ]
 // Keep paint jobs short enough to interleave with chest and reader input.
@@ -116,6 +129,7 @@ export async function prepareAnaconda(distant=false){
  }
 }
 export class Anaconda {
+ private flick:ReturnType<typeof scent>
  private loft:Skin
  readonly mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  private curve=new T.CatmullRomCurve3()
@@ -134,6 +148,7 @@ export class Anaconda {
    this.local=new Float32Array(this.loft.xyz.count*2)
    this.mesh=new T.Mesh(this.loft.geo,material)
    this.mesh.name='Eunectes'
+   this.flick=scent(this.mesh)
    this.mesh.frustumCulled=false
    const {rows,cols}=this.loft
    let segment=0
@@ -151,8 +166,8 @@ export class Anaconda {
        const crease=gaussian((a-lip(u))/.01)*(1-smooth((u-.035)/.012))
        const brow=gaussian((u-.022)/.008)*gaussian((a-.128)/.058)
        const dorsal=cos(tau*a),jaw=1-smooth(u/.06)
-       this.local[k]=sin(tau*v)*(width+.013*socket-.009*crease)
-       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.023*socket+.017*brow-.014*nose
+       this.local[k]=sin(tau*v)*(width+.016*socket-.011*crease)
+       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.016*socket+.013*brow-.014*nose
      }
    }
  }
@@ -169,11 +184,19 @@ export class Anaconda {
    while(path.length<points.length)path.push(new T.Vector3())
    const ds=7.85/(points.length-1)
    path[0].copy(points[0])
+   const inspect=.037*sin(1.32*time)+.055*gaussian((time-33.1)/.96)
+   path[0].y+=inspect
    this.direction.subVectors(points[6],points[0]).normalize()
    for(let i=1;i<points.length;i++){
      const guide=this.guide.set(0,0,0)
      for(let j=-5;j<=5;j++)guide.add(points[min(points.length-1,max(0,i+j))])
      guide.multiplyScalar(1/11)
+     const station=i/(points.length-1)
+     guide.y+=inspect*exp(-31*station)
+     const pulse=sin(station*13.4-time*2.06+.27*sin(time*.81))
+     const undulation=(water?.091:.36)*sin(PI*station)*pulse
+     guide.x+=this.direction.z*undulation
+     guide.z-=this.direction.x*undulation
      const d=this.delta.subVectors(guide,path[i-1]).normalize()
      const angle=this.direction.angleTo(d)
      this.direction.lerp(d,min(.82,.118/max(.001,angle))).normalize()
@@ -198,12 +221,16 @@ export class Anaconda {
    for(let i=0;i<=rows;i++){
      const u=lengthAt(i/rows)
      const inhale=1+breath*gaussian((u-.068)/.028)
+     const bank=.078*sin(13.4*u-time*2.06)*smooth(u/.08)
+     const roll=cos(bank),twist=sin(bank)
      this.curve.getPoint(u,point)
      this.curve.getTangent(u,tangent)
      side.set(-tangent.z,0,tangent.x).normalize()
      up.crossVectors(side,tangent)
+     if(i===0)this.flick(point,tangent,side,up,time)
      for(let j=0;j<=cols;j++){
-       const k=i*(cols+1)+j,x=this.local[2*k],y=this.local[2*k+1]*inhale
+       const k=i*(cols+1)+j,a=this.local[2*k],b=this.local[2*k+1]*inhale
+       const x=a*roll-b*twist,y=a*twist+b*roll
        xyz.setXYZ(k,point.x+side.x*x+up.x*y,point.y+up.y*y,point.z+side.z*x+up.z*y)
      }
    }

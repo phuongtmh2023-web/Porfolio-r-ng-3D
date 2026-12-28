@@ -12,18 +12,20 @@ const esbuild=require('esbuild')
    const g=await new GLTFLoader().parseAsync(await file.arrayBuffer(),'')
    const m=new AnimationMixer(g.scene),clip=g.animations[0]
    m.clipAction(clip).play();m.setTime(1.5)
-   let meshes=0,moving=0,vertices=0
+   let meshes=0,moving=0,vertices=0,pbr=0,keys=0
    g.scene.traverse(o=>{
      if(!o.isMesh)return
      const a=o.geometry.morphAttributes.position
-     if(a.length!==25||o.morphTargetInfluences[12]!==1||!o.material.map)throw Error('missing keys or skin')
+     const mid=(a.length-1)/2
+     if(![25,37,49].includes(a.length)||o.morphTargetInfluences[mid]!==1||!o.material.map)throw Error('missing keys or skin')
      if(a.some(v=>!v.array.every(Number.isFinite)))throw Error('nonfinite mesh')
-     if(a[12].array.some((x,i)=>Math.abs(x-a[0].array[i])>1e-4))moving++
-     meshes++;vertices+=o.geometry.attributes.position.count
+     if(a[mid].array.some((x,i)=>Math.abs(x-a[0].array[i])>1e-4))moving++
+     if(o.material.normalMap&&o.material.roughnessMap)pbr++
+     keys=a.length;meshes++;vertices+=o.geometry.attributes.position.count
    })
-   return {meshes,moving,vertices,duration:clip.duration}
+   return {meshes,moving,vertices,pbr,keys,duration:clip.duration}
  }`},bundle:true,write:false})).outputFiles[0].text
- for(const [kind,n] of [['pterosaur',4],['whale',5],['eagle',7],['gull',6],['tropic',6]]){
+ for(const [kind,n] of [['pterosaur',4],['whale',5],['eagle',8],['gull',7],['tropic',7]]){
    if(process.argv.length>2&&!process.argv.slice(2).includes(kind))continue
    const p=await b.newPage({viewport:{width:850,height:480},offline:true,reducedMotion:'reduce'})
    p.setDefaultTimeout(150000)
@@ -40,6 +42,8 @@ const esbuild=require('esbuild')
    const report=await p.evaluate(()=>verify(document.querySelector('#src').files[0]))
    console.log(kind,fs.statSync(file).size,report)
    assert.equal(report.duration,3);assert.ok(report.moving>=n)
+   assert.equal(report.keys,kind==='whale'?25:kind==='gull'||kind==='tropic'?49:37)
+   assert.ok(report.pbr>=report.meshes-1)
    await p.close()
  }
  assert.deepEqual(errors,[])

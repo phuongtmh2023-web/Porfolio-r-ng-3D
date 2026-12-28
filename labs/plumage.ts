@@ -1,104 +1,126 @@
 import * as T from 'three'
 import {flightBody} from './flight-body'
 import {tailFan} from './feathers'
+import {flightMotion} from './flight-motion'
+import {SurfaceDetail,grain} from './surface-detail'
 import {Skin} from '../src/engine3d/wildlife'
-const {PI,sin,cos,abs,pow}=Math
+const {PI,sin,cos,abs,pow,exp,floor}=Math
+const smooth=T.MathUtils.smoothstep
+type Kind='eagle'|'tropic'|'gull'
 
-// UV runs along each rachis. Pale bands break up at the vane margins.
-function flightFeather(kind:'eagle'|'tropic'|'gull'){
- const n=256,data=new Uint8Array(n*n*4)
- for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-   const u=i/n,v=abs(j-n/2)*2/n
-   const barb=sin(488*u-59*v)
-   const bar=pow(.5+.5*cos(15*u+1.52*sin(v*2)),5)
-   const tip=1-T.MathUtils.smoothstep(u,.68,.96)
-   const dust=sin(513*i+23*j)*cos(229*j)
-   const edge=pow(v,6)
-   const value=35+tip*(31+38*bar+39*edge)+5*barb+13*dust+39*Math.exp(-v*48)
-   const pale=55+tip*143+8*barb+6*dust
-   data.set(kind==='gull'?[pale,pale+6,pale+14,255]:kind==='tropic'?
-     [value*.57,value*1.12,value*1.05,255]:[value,value*.81,value*.65,255],4*(i+j*n))
+// Twelve different vanes occupy a single atlas. The barbs converge on each
+// rachis, with staggered dark bands on the primaries and abraded pale ends.
+function vanes(kind:Kind){
+ const surface=new SurfaceDetail(384,12*64)
+ for(let i=0;i<384;i++)for(let j=0;j<12*64;j++){
+   const f=floor(j/64),u=i/384,v=(j%64-32)/32,d=abs(v)
+   const seed=grain(f,4),fiber=u-.103*d+.015*d*d+.012*seed
+   const striae=cos(640*fiber+5*seed+.64*sin(64*fiber))
+   const bars=smooth(cos((15+5*seed)*fiber+seed*3.4+.4*sin(6*v)),.18,.8)
+   const shaft=exp(-v*v*255)*(1-u*.72)
+   const tip=smooth(u,.77+.09*seed,1)
+   const worn=grain(i,j)
+   const edge=smooth(d,.77,1)*.15+tip*.21
+   const m=.75+.27*seed+.11*striae+.08*worn+edge
+   const ink=kind==='eagle'?(.405+.33*bars+.51*shaft)*(1-.37*tip):1
+   const level=(kind==='gull'?(f<5?63+tip*166:191):kind==='eagle'?124:72)*m*ink
+   const green=kind==='tropic'?level*1.38:kind==='eagle'?level*.79:level*1.05
+   surface.write(4*(i+j*384),level,green,kind==='tropic'?level*1.65:kind==='eagle'?level*.58:level*1.1,
+     .48*shaft+.056*striae+.012*worn,.83-.24*shaft+.089*worn)
  }
- const map=new T.DataTexture(data,n,n)
- map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
- map.magFilter=T.LinearFilter;map.needsUpdate=true
- return new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.88})
+ return new T.MeshStandardMaterial({...surface.finish(.94,false),side:T.DoubleSide})
 }
-
-function coverts(kind:'eagle'|'gull'|'tropic'){
- const w=384,h=160,rgba=new Uint8ClampedArray(w*h*4)
+function coverts(kind:Kind){
+ const w=512,h=192,s=new SurfaceDetail(w,h)
  for(let i=0;i<w;i++)for(let j=0;j<h;j++){
-   const u=i/w,v=j/h
-   const f=v*6+.68*sin(6*u),layer=Math.floor(f)
-   const shaft=u*(31-layer)+layer*.44
-   const x=shaft-Math.floor(shaft)-.5
-   const arc=f+.89*x*x
-   const line=arc-Math.floor(arc)
-   const lip=Math.exp(-(((line-.88)/.11)**2))
-   const tone=.69+.31*line+.29*lip+.09*sin(i*19+j*7)+.12*cos(shaft*6.28)
-   const pale=kind==='gull'?210-99*u**5:kind==='eagle'?99:65
-   rgba.set([pale*tone,(kind==='tropic'?138:pale*(kind==='eagle'?.71:1.02))*tone,
-     (kind==='tropic'?144:pale*(kind==='eagle'?.48:1.1))*tone,255],4*(i+j*w))
+   const u=i/w,v=j/h,r=5*v+.42*sin(5*u),band=floor(r)
+   const column=u*(34-band*2)+band*.47
+   const x=column-floor(column)-.5
+   const arc=r+1.52*x*x,level=arc-floor(arc)
+   const rand=grain(floor(column),floor(arc))
+   const barb=sin(122*level-14*abs(x)+2*rand)
+   const lip=smooth(level,.71,.99)
+   const value=.68+.24*level+.19*lip+.47*rand+.06*barb
+   const prim=kind==='eagle'?94:kind==='gull'?181-112*u**4:49
+   s.write(4*(i+w*j),prim*value,(kind==='eagle'?67:kind==='gull'?prim*1.035:118)*value,
+     (kind==='eagle'?42:kind==='gull'?prim*1.11:136)*value,.22*level+.05*barb+.06*rand,.8+.13*rand-.09*lip)
  }
- const map=new T.DataTexture(new Uint8Array(rgba.buffer),w,h)
- map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
- map.magFilter=T.LinearFilter;map.needsUpdate=true
- return map
+ return new T.MeshStandardMaterial({...s.finish(.91,false),side:T.DoubleSide})
 }
-export function plumage(group:T.Group,kind:'eagle'|'tropic'|'gull'='eagle'){
- const watch=flightBody(group,kind)
- const feathers=flightFeather(kind)
+export function plumage(group:T.Group,kind:Kind='eagle'){
+ const watch=flightBody(group,kind),flight=flightMotion(kind)
+ const e=kind==='eagle',g=kind==='gull'
+ const feathers=vanes(kind),mantle=coverts(kind)
  const tail=tailFan(group,kind,feathers)
- const mantle=coverts(kind)
  const wings=[1,2].map(id=>{
-   const material=(group.children[id] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material
-   material.map?.dispose();material.map=mantle
-   const base=(group.children[id] as T.Mesh).geometry
-   const guide=base.attributes.position,sign=id===1?-1:1
-   const count=23,rows=14,cols=6
-   const sheet=new Skin(count*(rows+1)-1,cols,false)
-   const index=[]
+   const wing=group.children[id] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+   const sign=id===1?-1:1
+   const base=new Skin(58,20)
+   wing.geometry=base.geo;wing.material=mantle
+   const count=26,rows=12,cols=6
+   const sheet=new Skin(count*(rows+1)-1,cols,false),index=[]
    const uv=sheet.geo.attributes.uv
    for(let f=0;f<count;f++)for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
      const k=(f*(rows+1)+i)*(cols+1)+j
-     uv.setXY(k,i/rows,j/cols)
-     if(i<rows&&j<cols)index.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2)
+     const pattern=f>20?25-f:5+(f*5)%7
+     uv.setXY(k,i/rows,(pattern+.08+.84*j/cols)/12)
+     if(i<rows&&j<cols)index.push(k,k+7,k+1,k+1,k+7,k+8)
    }
    sheet.geo.setIndex(index)
    const layer=new T.Mesh(sheet.geo,feathers)
    layer.frustumCulled=false;group.add(layer)
-   const root=new T.Vector3(),tip=new T.Vector3(),ray=new T.Vector3()
-   return ()=>{
+   const leading=new Float32Array(59),width=new Float32Array(59)
+   const raw=base.geo.attributes.uv
+   for(let k=0;k<raw.count;k++)raw.setY(k,.5-.5*cos(PI*(k%21)/10))
+   return (time:number)=>{
+     const {dy,dz,twist,stroke,phase,up}=flight(time,group.rotation.x,sign)
+     for(let i=0;i<=58;i++){
+       const u=i/58,outer=smooth(u,.45,1)
+       const elbow=sin(PI*u*2)
+       const x=leading[i]=-.27+(e?.069:.115)*elbow-(e?.19:.12)*sin(PI*u)+
+         (g?.42:.27)*u**3+.16*outer*up*stroke
+       const chord=width[i]=(e?.68:g?.45:.48)*(1-.58*outer-.16*u)*(.99-.84*smooth(u,.82,1))
+       for(let j=0;j<=20;j++){
+         const a=j*PI/10,v=.5-.5*cos(a)
+         const bulge=sin(a)*(.104*(1-u)**2+.026)*(1-.92*v)
+         const h=chord*(.104*sin(v*PI)-twist[i]*v)
+         base.xyz.setXYZ(i*21+j,x+chord*v,dy[i]+h+bulge,sign*dz[i])
+       }
+     }
+     base.commit()
+     // Drive each primary from its own attachment point and shoulder tangent.
      for(let f=0;f<count;f++){
-       const u=f/(count-1),k=Math.round(2+54*u)*10
-       const outer=T.MathUtils.smoothstep(u,.61,1)
-       root.fromBufferAttribute(guide,k+3);tip.fromBufferAttribute(guide,k+9)
-       ray.subVectors(tip,root)
-       // The outer primaries separate like fingers. The greater coverts overlap
-       // their bases, with a shorter trailing edge on the slow inside wing.
-       const flex=kind==='eagle'?1:.47
-       ray.x=.49-.095*outer-.44*outer*outer*flex+.028*sin(f*4.13)
-       if(kind!=='eagle')ray.x*=.81
-       ray.z+=sign*(.04+outer*(kind==='gull'?.29:.51)+.04*outer*cos(f*3.14))
-       ray.y+=.048*outer*sin(f*.91+root.y*4)
+       const u=f/(count-1),n=e&&f>=18?42+2*(f-18):Math.round(2+55*u),outer=smooth(u,.62,.99)
+       const scale=e?1:g?.78:.89
+       const spread=e?.42:g?.29:.35
+       const x=leading[n]+width[n]*.51,y=dy[n]+width[n]*(.078-.53*twist[n])
+       const z=dz[n]
+       const digit=e&&f>=19?(f-19)/6:0
+       let reach=scale*(.555-.12*u-.36*outer**2+.017*sin(f*5.1))-.21*digit**2
+       let sweep=.01+outer*(spread+.053*sin(f*2.34))+.22*sin(digit*PI)
+       if(e&&f>=18){
+         const index=(f-18)/7
+         // The primaries radiate from the carpus. Their vanes narrow after
+         // the notch and project well beyond the trailing edge.
+         reach=.53-.87*index**1.55-x*.74
+         sweep=.14+.58*sin(index*1.93)-.105*index
+       }
+       const slope=(dy[n+1]-dy[n-1])/(dz[n+1]-dz[n-1])
+       const soft=.018*sin(phase*1.7-f*.83)+.052*stroke*cos(phase-2.29-u)
        for(let i=0;i<=rows;i++){
-         const t=i/rows,w=(.087-.027*outer)*pow(sin(PI*t),.4)
+         const t=i/rows,w=(.096-.025*outer+.035*outer*(1-smooth(t,.55,.85)))*pow(sin(PI*t),.35)
+         const bend=t*t*(soft-.025*outer+.033*digit*sin(f*2.3))
          for(let j=0;j<=cols;j++){
-           const v=j/cols*2-1,h=.016*(1-v*v)-.012*v*v-.006*f/count
-           sheet.xyz.setXYZ((f*(rows+1)+i)*(cols+1)+j,
-             root.x+t*ray.x-v*w*outer,root.y+t*ray.y+h+.024*sin(PI*t),
-             root.z+t*ray.z+sign*v*w*(1-.76*outer))
+           const v=j/cols*2-1
+           const along=t*sweep+v*w*(1-.83*outer)
+           const chord=t*reach-v*w*outer
+           sheet.xyz.setXYZ((f*(rows+1)+i)*(cols+1)+j,x+chord,
+             y+along*slope-twist[n]*chord+bend+.016*(1-v*v)+.003*v,sign*(z+along))
          }
        }
      }
-     // The supporting wing ends under the row of long flight feathers.
-     for(let i=0;i<=58;i++)for(let j=5;j<=9;j++){
-       const k=10*i+j,a=10*i+4
-       guide.setXYZ(k,guide.getX(a)+.36*(guide.getX(k)-guide.getX(a)),
-         guide.getY(a)+.36*(guide.getY(k)-guide.getY(a)),guide.getZ(k))
-     }
-     base.computeVertexNormals();sheet.commit()
+     sheet.commit()
    }
  })
- return (t=0)=>{watch(t);for(const bend of wings)bend();tail(t,group.rotation.x)}
+ return (t=0)=>{watch(t);for(const bend of wings)bend(t);tail(t,group.rotation.x)}
 }
