@@ -190,7 +190,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
       })
       if(!live)return
       shown=true
-      await dir.prepareArchive(target,quality,mobile)
+      await dir.prepareArchive()
       if(!live||dir.heroes.state==='LOST')return
       clearTimeout(timeout)
       readyWorld(target)

@@ -1,4 +1,4 @@
-# Trạng thái V26.1 · 28/12/2026
+# Trạng thái V26.2 · 28/12/2026
 
 - Gốc Git 0595f82 trên v25.0-living-world. Nhánh thử v26.1-modular-repair. Không đổi main hay website.
 - A PASS ca cô lập tests/carousel.cjs trên Chromium SwiftShader, 390×844 DPR 2, giảm chuyển động, chặn riêng book.load.
@@ -21,6 +21,9 @@
 - Không phát sinh phí dịch vụ hay tải model ngoài. Nguồn tạo model và xuất tệp nằm trong labs.
 - PASS Chromium 158.0.8127.0 SwiftShader Linux, 390×844 DPR 2, mobile, giảm chuyển động. Mở, lật đi và về, zoom, reset, đóng. Không đổi UUID trong mỗi lượt, dây về 0, GL không báo lỗi.
 - PASS đảo hướng 1→3→4 ở chế độ thường. Sáu lượt qua lại 0↔4 tái dùng hai UUID. 44 geometry, 55 texture ở renderer rương. Chưa đo toàn bộ VRAM.
-- FAIL tốc độ 607cd26. Trong chuỗi 0→1→2→3→4→0, phản hồi DOM 2–20 ms, callback khung kế 31,7–249,8 ms, chờ cả sách 15,2–58,3 giây. Bộ đo có tải đồng thời.
-- Emerald 58,335 giây gồm 15 long task, 126 lần bufferData với tổng 101.009.722 byte đối số. Chưa quy toàn bộ thời gian cho GPU. Ưu tiên trace dựng và tải buffer Emerald.
-- Chưa có P95 đáng tin cậy của GPU thật. Kiểm tải lần đầu và đọc đủ 5 bằng tests/five-books.cjs. Trang công khai và dữ liệu online chưa thay đổi.
+- V26.2 A3 PARTIAL, mốc trước 17ea34d. Chạy tests/emerald.cjs trên bản production local, Chromium 158 SwiftShader 390×844 DPR 2 mobile reduce. Một lượt mới mỗi bản, ưu tiên đối chiếu số lệnh vẽ hơn thời gian.
+- Chuẩn bị sách song song với worker rương, dùng chung khóa giấy, tránh vẽ lại tư thế đóng. Nén normal và màu rêu, giới hạn khúc xạ chính diện beryl ngay khung đầu.
+- Emerald 0→1 từ chọn đến nút sẵn sàng 30181→26253 ms. Bấm mở đến trạng thái đọc 12146→3784 ms. Tới khi chụp xong trang đầu 12899→4377 ms. Hai khoảng đo riêng.
+- Khung rương đầu 161→58 draw calls, 3998818→2923914 tam giác gửi đi, bufferData 101005114→87806014 byte đối số. Giữ hình học rêu.
+- FAIL nhịp khung. Khoảng rAF dài nhất 16347→13873 ms. Lần thăm dò khác đã thấy chờ tăng, chưa chứng minh giảm ổn định. Không có GPU timer thật hay FPS iPhone.
+- PASS mở và đóng Emerald, không lỗi GL, 14 kiểm thử Node, build và xuất HTML. Tiếp theo đối chiếu trên GPU thật, ưu tiên thời gian chờ render đầu.

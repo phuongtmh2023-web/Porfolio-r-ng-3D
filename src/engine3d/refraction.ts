@@ -41,7 +41,6 @@ function lampFace(r:T.WebGLRenderer,cam:T.Camera,mat:T.Material,o:T.Mesh){
  emit()
  return true
 }
-const warmStones=new WeakSet<T.Mesh>()
 const local=new T.Frustum(),clip=new T.Matrix4()
 function intersecting(items:Item[],frontOnly:boolean,gem:T.Mesh){
  const result:Item[]=[]
@@ -113,9 +112,9 @@ export function refractionTile(camera:T.PerspectiveCamera,opaque:Item[],glass:It
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  const toward=camera.position.clone().applyMatrix4(clip.copy(object.matrixWorld).invert()).normalize()
- // Let the very first pass warm materials used later at oblique angles.
- const front=warmStones.has(object)&&material.name.startsWith('beryl')&&toward.z>.84
- warmStones.add(object)
+ // Hero preparation already compiles the master. The foil occludes the
+ // same geometry on the first front-facing frame as on every later one.
+ const front=material.name.startsWith('beryl')&&toward.z>.84
  const objects=intersecting(opaque,front,object)
  return {w,h,objects,restore(){
    camera.projectionMatrix.copy(projection)

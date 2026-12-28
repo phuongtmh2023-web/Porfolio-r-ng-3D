@@ -131,8 +131,18 @@ export class Moss {
  finish(parent:T.Group,mat:M){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(this.P,3))
-   g.setAttribute('color',new T.Float32BufferAttribute(this.C,3))
    g.setIndex(this.I);g.computeVertexNormals()
+   // Positions, seams, topology and blade count are unchanged. Signed
+   // normals and linear colours need at most one part in 32767/65535.
+   const normal=g.getAttribute('normal')
+   const normals=new Int16Array(normal.array.length)
+   const colors=new Uint16Array(this.C.length)
+   for(let i=0;i<normals.length;i++){
+     normals[i]=Math.round(normal.array[i]*32767)
+     colors[i]=Math.round(Math.min(1,this.C[i])*65535)
+   }
+   g.setAttribute('normal',new T.BufferAttribute(normals,3,true))
+   g.setAttribute('color',new T.BufferAttribute(colors,3,true))
    put(parent,g,mat,0,0,0,'Moss · rooted leaf clusters')
  }
 }

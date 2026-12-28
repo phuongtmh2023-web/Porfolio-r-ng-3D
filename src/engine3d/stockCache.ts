@@ -7,7 +7,7 @@ export class StockCache{
  private jobs:Job[]=[]
  private closed=false
  private queue(options:StockRequest){
-   const key=JSON.stringify(options)
+   const key=JSON.stringify([options.world,options.width,options.burn])
    const current=this.jobs.find(j=>j.key===key)
    if(current){
      this.jobs=this.jobs.filter(j=>j!==current);this.jobs.push(current)

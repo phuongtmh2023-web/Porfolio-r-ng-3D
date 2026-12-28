@@ -163,17 +163,25 @@ export class Director {
     const ticket=this.generation
     this.prepKey=key
     this.heroIdle=false
-    this.prep=this.heroes.require(world).then(async()=>{
+    const rig=this.heroes.require(world)
+    this.prep=rig.then(async()=>{
       if(ticket===this.generation)await this.heroes.compile(world)
     })
-    return this.prep
-  }
-  // Only touch shared book geometry after the winning rig has been presented.
-  prepareArchive(world:number,quality:Quality,single:boolean){
-    const ticket=this.generation
-    return this.archive??=this.book.load(archiveForWorld(world),{single,quality,reduced:false}).then(async()=>{
+    // The current chest stays closed while the next rig is built in a
+    // worker. Prepare the hidden manuscript in parallel, never on the
+    // critical path of presenting the rig. Each new selection cancels both.
+    const manuscript=this.book.load(archiveForWorld(world),{single,quality,reduced:false})
+    this.archive=Promise.all([manuscript,rig]).then(async()=>{
       if(ticket===this.generation)await this.heroes.compile(world,true)
     })
+    // The book may fail before the rig resolves. Preserve the rejection
+    // for the UI while preventing an unhandled rejection on a lost race.
+    void this.archive.catch(()=>{})
+    return this.prep
+  }
+  prepareArchive(){
+    if(!this.archive)throw Error('Archive preparation was cancelled')
+    return this.archive
   }
   invalidate() {
     this.generation++
@@ -319,7 +327,8 @@ export class Director {
     
     this.root.style.display = "block"; this.root.style.opacity = "1"; this.root.style.pointerEvents = "none";
     this.glCanvas.style.opacity = "1"; this.glCanvas.style.transition = "none";
-    st.render();
+    // showIdle already presented this closed pose. Redrawing it here would
+    // queue another complete frame before the first movement or page.
     audio.pose(st.camera,st.chest,this.book.group,this.lid.a,this.smokeRate)
     this.worldEl.style.filter = "";
     this.last = performance.now();
