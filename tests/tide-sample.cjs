@@ -12,14 +12,19 @@ const {build}=require('esbuild'), {chromium}=require('playwright-core'),fs=requi
    const pass=seaPass(),r=pass.r
    const render=r.render.bind(r)
    window.stats=[]
-   window.inspect=()=>({time:ocean.seconds,fauna:r.domElement.dataset.fauna,gl:r.getContext().getError()})
+   window.inspect=()=>({time:ocean.seconds,realm:r.domElement.dataset.realm,gl:r.getContext().getError()})
    r.render=(...args)=>{
      const start=performance.now()
      const output=render(...args)
      if(args[0]===pass.scene){
        const {calls,triangles}=r.info.render
        let rail
-       if(pass.vessel){
+       if(r.domElement.dataset.realm){
+         // Project the centre of the Emerald gatepost in the same
+         // reference viewport as the photo. The sky and sea can roll.
+         const {x,y}=pass.u.crop.value
+         rail=[(838-x)/y,488/720]
+       }else if(pass.vessel){
          const post=pass.vessel.root.getObjectByName('turned oak')
          const p=post.position.clone().set(.94,1.395,.39)
          p.applyMatrix4(post.matrixWorld).project(pass.camera)

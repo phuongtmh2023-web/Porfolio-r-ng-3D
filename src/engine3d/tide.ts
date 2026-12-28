@@ -2,34 +2,23 @@ import {audio} from '../engine/audio'
 import {spume} from './spume'
 import {Wildlife} from './wildlife'
 import * as T from 'three'
-import {ocean,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
-import {ship} from '../../labs/ship'
-import {horizon,type SkyMotion} from '../../labs/horizon'
-import {passage} from '../../labs/passage'
+import {ocean,horizon,drafts,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
+import {waterTexture,windowMatte} from '../engine/shore'
+import {coastline} from '../engine/seaMotion'
 
-type Bank={scene:T.Scene,active?:Awaited<ReturnType<typeof passage>>}
-function releaseGroup(root:T.Object3D){
- const resources=new Set<T.Texture|T.Material|T.BufferGeometry>()
- root.traverse(o=>{
-   if(o instanceof T.InstancedMesh)o.dispose()
-   if(!(o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line))return
-   resources.add(o.geometry)
-   for(const m of Array.isArray(o.material)?o.material:[o.material]){
-     resources.add(m)
-     for(const value of Object.values(m))if(value instanceof T.Texture)resources.add(value)
-   }
- })
- resources.forEach(item=>item.dispose())
-}
-function textures(plate:HTMLImageElement,i:number,motion:SkyMotion){
- const sky=horizon(plate,i,motion)
- const canvas=document.createElement('canvas')
- canvas.width=128;canvas.height=96
- const [x,y,w,h]=[[710,490,54,44],[646,493,126,58],[876,518,29,38],[659,524,102,15],[435,436,96,63]][i]
- canvas.getContext('2d')!.drawImage(plate,x,y,w,h,0,0,128,96)
- const surface=new T.CanvasTexture(canvas)
- surface.wrapS=surface.wrapT=T.MirroredRepeatWrapping
- return {surface,sky}
+// The stencil stays in plate space. The wave field and its material
+// coordinates live in metres, independently of the screen-space silhouette.
+function textures(plate:HTMLImageElement,i:number){
+ const matte=document.createElement('canvas')
+ matte.width=1280;matte.height=720
+ const g=matte.getContext('2d')!
+ g.fillStyle="#000";g.fillRect(0,0,1280,720)
+ g.fillStyle='#0f0';g.fill(coastline(plate,i).mask)
+ g.drawImage(windowMatte(plate,i),0,0)
+ const surface=new T.CanvasTexture(waterTexture(plate,i))
+ const coverage=new T.CanvasTexture(matte)
+ coverage.generateMipmaps=false;coverage.minFilter=T.LinearFilter
+ return {surface,coverage}
 }
 export const screenMask=`
 uniform sampler2D coverage;
@@ -54,6 +43,13 @@ void main(){
  // One grid with more samples close to the hull. Horizontal displacement
  // is evaluated in metres before projection, not by scrolling image bands.
  float z=4.05/(1.-.977*uv.y)-6.;
+ #ifndef OPEN_SEA
+   // With the original lens the deepest openings look down into water
+   // closer than the former 4.05 m grid limit, especially on the right
+   // of Moonlight and Emerald. Extend the SAME mesh towards the eye.
+   // Leave all samples beyond the nearest strip at their original depth.
+   z-=2.28*(1.-smoothstep(0.,.095,uv.y));
+ #endif
  float x=mix(extent.x,extent.y,uv.x)*(6.+z)/500.;
  vec2 p=vec2(x,z),horiz=vec2(0.),slope=vec2(0.);
  float sd=z+.22+.029*x*x;
@@ -128,6 +124,9 @@ uniform float drift;
 uniform float time;
 uniform float moon;
 uniform float eye;
+#ifndef OPEN_SEA
+uniform vec2 optics;
+#endif
 varying float contactShade;
 varying vec3 field;
 varying vec3 detail;
@@ -177,7 +176,13 @@ void main(){
    base+=vec3(.42,.68,.71)*ripple*(.44+.2*depth);
    base+=lightColor*lightPath*(.043+.11*fresnel);
  #else
-   vec3 base=texture2D(surface,uv+offset*vec2(1./1280.,1./720.)*(1.-depth*.72)).rgb;
+   // Reproject undisturbed world coordinates through the reference
+   // lens. Screen UV would carry the sea texture with the rolling posts.
+   float scale=500./max(1.,at.y+6.);
+   vec2 home=vec2(640.+at.x*scale,720.-optics.x-optics.y*scale);
+   vec2 advect=vec2(3.1* sin(.41*time+.23*at.y),1.6*cos(.64*time+.47*at.x));
+   vec2 lookup=(home+(offset+advect)*(1.-depth*.64))/vec2(1280.,720.);
+   vec3 base=texture2D(surface,lookup).rgb;
  #endif
  vec3 col=mix(base,deepColor,.048+.071*depth);
  col*=1.-.39*contactShade;
@@ -207,7 +212,7 @@ void main(){
    float shore=smoothstep(seam-.047,seam-.002,1.-uv.y);
    gl_FragColor=vec4(col,(1.-.22*contactShade)*shore);
  #else
-   gl_FragColor=vec4(col,inside*.97);
+   gl_FragColor=vec4(col,inside);
  #endif
 }`
 
@@ -288,6 +293,13 @@ export class Spray{
    if(n){attr.clearUpdateRanges();attr.addUpdateRange(0,n);attr.needsUpdate=true;geo.setDrawRange(0,n/3)}
  }
 }
+// First actual open sea in each source, in plate pixels. Above it are
+// coast, rigging or sky, including the small skylights on Golden Kingdom.
+const shoreline=[399,455,445,407,398]
+// Forge has the highest swell and a shallow inlet at the far left. Reserve
+// 12 plate pixels above it in the ocean lens and its inverse material lookup.
+// The photographic foreground, field of view and hull motion stay unchanged.
+const lens=horizon.map((y,i)=>i===3?y-12:y)
 const sun=[[.64,6,.83],[.31,5,.37],[.68,7,.92],[.71,11,1.19],[.29,8,.99]]
 const tint=[0x254355,0x306757,0x2b524f,0x291e24,0x091c39]
 const gleam=[0xffc782,0xe0efe1,0xffda8a,0xff7032,0xb3defa]
@@ -298,58 +310,23 @@ function rgb(hex:number){return new T.Color(hex).convertLinearToSRGB()}
 export class Tide{
  private r=new T.WebGLRenderer({alpha:true,powerPreference:'high-performance',antialias:false})
  private scene=new T.Scene()
- private vessel=ship()
- // Relative camera/rail geometry is invariant. Resolve MSAA once in deck
- // space, then reuse it while the ship rides the swell in world space.
- private deckScene=new T.Scene()
- private deckKey=this.makeKey()
- private deckFill=new T.HemisphereLight(0xe8f5ff,0xaa7951)
- private deckImage=new T.WebGLRenderTarget(1,1,{samples:4,colorSpace:T.SRGBColorSpace})
- private dirty=true
- private lamp=new T.Vector3()
- private plate=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-   transparent:true,depthWrite:false,depthTest:false,premultipliedAlpha:true,
-   uniforms:{deck:{value:this.deckImage.texture},lamp:{value:this.lamp},flame:{value:0}},
-   vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-   fragmentShader:`uniform sampler2D deck;uniform vec3 lamp;uniform float flame;
-    varying vec2 v;
-    void main(){
-      vec4 c=texture2D(deck,v);
-      if(c.a<.001)discard;
-      vec2 d=(v-lamp.xy)*vec2(lamp.z,1.);
-      c.rgb+=vec3(1.,.43,.067)*flame*exp(-dot(d,d)*210.)*c.a;
-      gl_FragColor=vec4(c.rgb/c.a,c.a);
-      #include <colorspace_fragment>
-      #include <premultiplied_alpha_fragment>
-    }`
- }))
- private banks=new Map<number,Bank>()
- private disposed=false
- private cover=new T.DataTexture(new Uint8Array([255,255,0,255]),1,1)
  private camera=new T.PerspectiveCamera(Math.atan(360/500)*360/Math.PI,1280/720,.1,220)
  private cache=new Map<number,ReturnType<typeof textures>>()
  private u={
-   spume:{value:spume()},
+   spume:{value:spume()},optics:{value:new T.Vector2()},
    girth:{value:0},spine:{value:new Float32Array(7*4)},
-   seam:{value:0},coast:{value:null as T.Texture|null},coverage:{value:this.cover},surface:{value:null as T.Texture|null},
+   coverage:{value:null as T.Texture|null},surface:{value:null as T.Texture|null},
    crop:{value:new T.Vector4()},extent:{value:new T.Vector2()},eye:{value:2},
    waves:{value:ocean.waves},rings:{value:ocean.ripples},time:{value:0},drift:{value:0},
    sun:{value:new T.Vector3()},deepColor:{value:new T.Color()},lightColor:{value:new T.Color()},
    density:{value:1},moon:{value:0}
  }
- private wide=new T.PlaneGeometry(1,1,160,100)
- private narrow=new T.PlaneGeometry(1,1,78,90)
- private water=new T.Mesh(this.wide,new T.ShaderMaterial({
-   uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,defines:{OPEN_SEA:1}
+ private water=new T.Mesh(new T.PlaneGeometry(1,1,160,100),new T.ShaderMaterial({
+   uniforms:this.u,vertexShader:oceanVS,fragmentShader:oceanFS,transparent:true,depthWrite:false
  }))
  private spray=new Spray(this.scene,this.u)
  private wildlife=new Wildlife(this.scene,this.u)
- private makeKey(){
-   const light=new T.DirectionalLight(0xffedd9,2.15)
-   light.position.set(4,5,-6)
-   return light
- }
- private key=this.makeKey()
+ private key=new T.DirectionalLight(0xffedd9,2.15)
  private fill=new T.HemisphereLight(0xe8f5ff,0x5c7881,1.46)
  private world=-1
  private meter=this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2')
@@ -359,23 +336,9 @@ export class Tide{
  private frame=0
  private previous=0
  low=false
- private lastDraw=0
- private locked=false
+ private lastDraw=-1000
  constructor(){
-   this.deckKey.castShadow=true
-   Object.assign(this.deckKey.shadow.camera,{left:-6,right:6,top:6,bottom:-6})
-   this.deckKey.shadow.camera.updateProjectionMatrix()
-   this.deckKey.shadow.mapSize.setScalar(1024)
-   this.deckKey.shadow.normalBias=.01
-   this.r.shadowMap.enabled=false
-   this.r.shadowMap.type=T.PCFShadowMap
-   this.r.shadowMap.autoUpdate=false
-   this.cover.needsUpdate=true
-   this.deckScene.add(this.vessel.root,this.deckKey,this.deckFill)
-   this.plate.frustumCulled=false;this.plate.renderOrder=100
-   this.scene.add(this.plate)
-   this.vessel.root.add(this.camera)
-   this.fill.groundColor.setHex(0xaa7951)
+   this.key.position.set(-3,5,3)
    this.water.frustumCulled=false;this.water.renderOrder=1
    this.scene.add(this.water,this.key,this.fill)
    this.r.setClearColor(0,0)
@@ -383,68 +346,27 @@ export class Tide{
    this.r.domElement.setAttribute('aria-hidden','true')
    this.r.domElement.addEventListener('webglcontextlost',()=>{this.queries=[]})
    this.r.domElement.addEventListener('webglcontextrestored',()=>{
-     this.dirty=true
      this.meter=this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2')
    })
  }
- attach(host:HTMLElement,plate:HTMLImageElement,i:number,motion:SkyMotion,still:boolean){
+ attach(host:HTMLElement,plate:HTMLImageElement,i:number){
    if(this.world!==i){
-     const from=this.cache.get(this.world)?.sky
-     from?.blend(null)
-     this.banks.get(this.world)?.scene.removeFromParent()
-     this.world=i;this.spray.clear()
-     this.u.girth.value=0
-     let bank=this.banks.get(i)
-     if(!bank){
-       const slot:Bank={scene:new T.Scene()}
-       this.banks.set(i,slot);bank=slot
-       void passage(i,slot.scene,this.u,this.spray).then(active=>{
-         if(this.disposed){releaseGroup(slot.scene);return}
-         slot.active=active
-         if(this.world===i)this.r.domElement.parentElement?.dispatchEvent(new Event('faunaready'))
-       }).catch(error=>console.warn('Encounter unavailable',error))
-     }
-     bank.active?.enter()
-     this.scene.add(bank.scene)
-     delete this.r.domElement.dataset.fauna
-     const t=this.cache.get(i)??textures(plate,i,motion)
-     t.sky.blend(still?null:from?.texture??null)
+     this.world=i;this.spray.clear();this.lastDraw=-1000
+     const t=this.cache.get(i)??textures(plate,i)
      this.cache.delete(i);this.cache.set(i,t)
      if(this.cache.size>2){
        const [key,old]=this.cache.entries().next().value!
-       old.surface.dispose();old.sky.texture.dispose();this.cache.delete(key)
+       old.surface.dispose();old.coverage.dispose();this.cache.delete(key)
      }
-     this.u.surface.value=t.surface;this.scene.background=this.u.coast.value=t.sky.texture
+     this.u.optics.value.set(lens[i],drafts[i])
+     this.u.surface.value=t.surface;this.u.coverage.value=t.coverage
      this.u.deepColor.value.copy(rgb(tint[i]));this.u.lightColor.value.copy(rgb(gleam[i]))
      this.u.sun.value.fromArray(sun[i]);this.u.moon.value=+(i===4)
-     this.key.color.setHex([0xffd29b,0xe1fff2,0xffdc95,0xff7c4d,0xaacaff][i])
-     this.key.intensity=i===4?2.45:3.8
-     this.fill.intensity=i===4?.94:1.75
-     this.dirty=true
-     this.lastDraw=0
+     this.key.color.setHex(gleam[i]);this.key.intensity=i===4?1.45:2.3
+     this.key.position.x=(sun[i][0]-.5)*15
+
    }
    if(this.r.domElement.parentNode!==host)host.appendChild(this.r.domElement)
- }
- private deck(w:number,h:number,t:number){
-   const target=this.deckImage,r=this.r,root=this.vessel.root
-   if(this.dirty||target.width!==w||target.height!==h){
-     target.setSize(w,h)
-     this.deckKey.color.copy(this.key.color)
-     this.deckKey.intensity=this.key.intensity
-     this.deckFill.intensity=this.fill.intensity
-     root.position.y=0;root.rotation.set(0,0,0)
-     this.vessel.light(0)
-     r.setRenderTarget(target)
-     r.shadowMap.enabled=r.shadowMap.needsUpdate=true
-     try{r.render(this.deckScene,this.camera)}
-     finally{r.setRenderTarget(null);r.shadowMap.enabled=false}
-     root.getObjectByName('Storm lantern')!.getWorldPosition(this.lamp)
-     this.lamp.y+=.215
-     this.lamp.project(this.camera).multiplyScalar(.5).addScalar(.5)
-     this.lamp.z=w/h
-     this.dirty=false
-   }
-   this.plate.material.uniforms.flame.value=.038*Math.sin(t*8.3)+.021*Math.sin(t*14.7+.5)
  }
  private sample(now:number){
    const gl=this.r.getContext() as WebGL2RenderingContext,e=this.meter
@@ -468,60 +390,46 @@ export class Tide{
  render(now:number,start:number,span:number,pixels:number,still:boolean){
    const i=this.world,b=ocean.hull,r=this.r,u=this.u
    this.sample(now)
-   if(!still&&this.low&&now-this.lastDraw<32&&!this.locked)return
+   const crop=this.u.crop.value
+   if(!still&&this.low&&now>=this.lastDraw&&now-this.lastDraw<32&&crop.x===start&&crop.y===span&&
+      crop.z===1/Math.ceil(span*pixels/1280))return
    this.lastDraw=now
-   if(still&&!this.locked){
-     this.cache.get(i)!.sky.blend(null)
-     this.spray.clear()
-   }
-   this.locked=still
-   // Lower only the moving backdrop under sustained pressure. Book, text,
-   // chest and the still presentation keep their own native buffers.
-   const k=pixels/1280*(this.low&&!still?.82:1),w=Math.ceil(span*k),h=Math.round(720*k)
+   const k=pixels/1280,w=Math.ceil(span*k),h=Math.round(720*k)
    if(r.domElement.width!==w||r.domElement.height!==h)r.setSize(w,h,false)
-   const camera=this.camera,root=this.vessel.root
-   // Deck and camera share a rigid pose. The parent CSS transform provides
-   // the residual roll for both this view and the portfolio chest renderer.
-   camera.aspect=span/720
-   this.water.geometry=camera.aspect<.8?this.narrow:this.wide
-   camera.fov=camera.aspect<1?55:48
-   camera.position.set(0,2.45,6)
-   camera.rotation.set(camera.aspect<1?-.17:-.14,0,0)
-   camera.updateProjectionMatrix()
-   const half=500*camera.aspect*Math.tan(camera.fov*Math.PI/360)
-   u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(-half-48,half+48)
-   u.seam.value=this.cache.get(i)!.sky.update(camera,ocean.seconds,this.low)
-   this.deck(Math.ceil(span*pixels/1280),Math.round(720*pixels/1280),ocean.seconds)
-   root.position.y=still?0:b.rise/6.6
-   root.rotation.set(still?0:b.pitch/19,0,still?0:-b.bank/23)
-   root.updateMatrixWorld()
+   // Undo the residual deck transform at the horizon. Nearer water also
+   // sees parallax from the eye moving above the reference projection.
+   const camera=this.camera,heave=still?0:-b.rise*.035
+   const pitch=still?0:-8.6*b.rise-2.1*b.pitch
+   camera.position.set(still?0:.041*b.surge,drafts[i]+heave,6)
+   camera.rotation.z=still?0:-.011*b.bank
+   // Leave room for the far row (176 m), its trough and the low
+   // corner on a bank. Smoothly constrain only the lens shift when
+   // that row would uncover the coast. No scaling or clamping of waves.
+   const farEdge=(camera.position.y+.41)*500/176+640*Math.abs(Math.sin(camera.rotation.z))
+   const limit=shoreline[i]-horizon[i]-farEdge-1
+   const shift=still?0:pitch-Math.log1p(Math.exp(pitch-limit))
+   camera.setViewOffset(1280,720,start,360-lens[i]-shift,span,720)
+   u.crop.value.set(start,span,1/w,1/h);u.extent.value.set(start-755,start+span-525)
    u.eye.value=camera.position.y;u.density.value=k
    u.drift.value=weather(i,ocean.seconds).drift;u.time.value=ocean.seconds
    this.wildlife.update(i,start,start+span,this.low,still,this.spray,true)
-   const active=this.banks.get(i)?.active
-   active?.update(still,this.low)
    if(!still)this.spray.update(this.low)
    const gl=r.getContext() as WebGL2RenderingContext,e=this.meter
    const q=e&&++this.frame%8===0&&this.queries.length<3?gl.createQuery():null
    if(q)gl.beginQuery(e.TIME_ELAPSED_EXT,q)
    r.render(this.scene,camera)
    if(q){gl.endQuery(e.TIME_ELAPSED_EXT);this.queries.push(q)}
-   if(active&&r.domElement.dataset.fauna!==String(i))r.domElement.dataset.fauna=String(i)
-   const mode=this.low&&!still?'adaptive':'native'
+   if(r.domElement.dataset.realm!==String(i))r.domElement.dataset.realm=String(i)
+   const mode=this.low?'adaptive':'native'
    if(r.domElement.dataset.tide!==mode)r.domElement.dataset.tide=mode
  }
  dispose(){
    const gl=this.r.getContext() as WebGL2RenderingContext
    for(const q of this.queries)gl.deleteQuery(q)
-   this.disposed=true
-   this.cover.dispose();this.key.shadow.dispose();this.u.spume.value.dispose()
+   this.u.spume.value.dispose()
    this.wildlife.dispose()
-   this.banks.forEach(slot=>{slot.scene.removeFromParent();if(slot.active)releaseGroup(slot.scene)})
-   this.cache.forEach(t=>{t.surface.dispose();t.sky.texture.dispose()})
-   if(this.water.geometry!==this.narrow)this.narrow.dispose()
-   else this.wide.dispose()
-   releaseGroup(this.scene);releaseGroup(this.deckScene)
-   this.deckImage.dispose();this.deckKey.shadow.dispose()
+   this.cache.forEach(t=>{t.surface.dispose();t.coverage.dispose()})
+   this.scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();o.material.dispose()}})
    this.r.dispose();this.r.domElement.remove()
  }
 }

@@ -45,10 +45,10 @@ test('All 111 credited audio assets survive byte-for-byte', () => {
   }
 })
 
-test('V26.8 declares matching metadata and local editing remains in source', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '26.8.0')
-  assert.equal(JSON.parse(read('package-lock.json')).version, '26.8.0')
-  assert.match(read('index.html').toString(), /name="version" content="26\.8"/)
+test('V26.9 declares matching metadata and local editing remains in source', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '26.9.0')
+  assert.equal(JSON.parse(read('package-lock.json')).version, '26.9.0')
+  assert.match(read('index.html').toString(), /name="version" content="26\.9"/)
   assert.match(read('src/components/Access.tsx').toString(), /access|owner|login/i)
   assert.match(read('src/App.tsx').toString(), /lang|language/)
   assert.match(read('src/engine/director.ts').toString(), /audio\.lockEngage/)

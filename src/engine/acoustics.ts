@@ -3,7 +3,7 @@ type Env='ocean'|'weather'|'wildlife'|'ship'
 type Bed=[string,Env,number,number|null,number]
 type Detail=[string,Env,number,number,number,number,number]
 export const beds:Bed[][]=[[["breakers","ocean",0.285,null,0],["coastal","weather",0.123,-5,-6],["hull","ship",0.195,-2,1]],[["canopy","wildlife",0.253,null,0],["falls","ocean",0.267,5.8,-6.5],["stream","ocean",0.084,-2,-1]],[["arches","weather",0.247,null,0],["falls","ocean",0.139,-7,-9]],[["roar","ocean",0.217,null,0],["fire","weather",0.36,2,-2]],[["surf","ocean",0.201,null,0],["seaBreeze","weather",0.091,4,-7],["pebbles","ocean",0.13,-3,-2]]]
-export const details:Detail[][]=[[["planks","ship",0.216,-2,1,6,14],["gull","wildlife",0.215,-7,-7,23,52],["sail","weather",0.121,3,-1,9,19],["rope","ship",0.114,2,1,12,24],["embers","ship",0.072,-1,1,18,38],["masts","ship",0.092,3,1,17,35]],[["drops","ocean",0.159,-1,1,8,18],["bird","wildlife",0.177,-6,-4,16,39],["palms","weather",0.144,3,-2,9,21],["planks","ship",0.107,2,0,18,34]],[["banner","weather",0.185,5,-4,7,18],["planks","ship",0.127,-2,1,13,28],["sail","weather",0.124,-5,-3,12,21],["ring","ship",0.098,3,1,19,41]],[["vapor","weather",0.185,-3,-2,6,16],["bubbles","weather",0.213,1,-2,9,19],["coals","weather",0.16,-4,-4,5,14],["grind","weather",0.118,5,-5,14,32]],[["rope","ship",0.085,-2,1,18,35],["planks","ship",0.09,2,1,12,29],["lull","ocean",0.143,-4,-1,7,16],["sail","weather",0.065,5,-3,19,33]]]
+export const details:Detail[][]=[[["planks","ship",0.216,-2,1,6,14],["sail","weather",0.121,3,-1,9,19],["rope","ship",0.114,2,1,12,24],["embers","ship",0.072,-1,1,18,38],["masts","ship",0.092,3,1,17,35]],[["drops","ocean",0.159,-1,1,8,18],["palms","weather",0.144,3,-2,9,21],["planks","ship",0.107,2,0,18,34]],[["banner","weather",0.185,5,-4,7,18],["planks","ship",0.127,-2,1,13,28],["sail","weather",0.124,-5,-3,12,21],["ring","ship",0.098,3,1,19,41]],[["vapor","weather",0.185,-3,-2,6,16],["bubbles","weather",0.213,1,-2,9,19],["coals","weather",0.16,-4,-4,5,14],["grind","weather",0.118,5,-5,14,32]],[["rope","ship",0.085,-2,1,18,35],["planks","ship",0.09,2,1,12,29],["lull","ocean",0.143,-4,-1,7,16],["sail","weather",0.065,5,-3,19,33]]]
 export const kit=[
  {
   "rate": 0.95,
@@ -154,7 +154,7 @@ export const kit=[
 // Only real takes from the existing CC0 catalogue. The spout cue is water
 // spray, never a fabricated whale call. The wing cue is practical cloth Foley.
 export const cues={impact:'surf',vent:'bubbles',wing:'sail',swim:'lull',spout:'spray',hull:'foam',steam:'vapor'}
-const additions=[['lull','sail'],['lull','sail'],['sail'],['surf','vapor','bubbles','sail'],['lull','spray']]
+const additions=[['lull','sail'],['lull','sail'],['sail'],['surf','vapor','bubbles','sail'],['lull']]
 export function library(world:number,ambient:boolean){
  const k=kit[world],env=ambient?beds[world].map(x=>x[0]):[]
  return [...new Set([k.body,k.strain,...env.slice(0,1),k.rattle,k.turn,k.unlock,k.up,...env.slice(1),

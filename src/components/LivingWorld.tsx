@@ -7,7 +7,7 @@ import {waterfalls} from '../engine/waterfalls'
 import {audio} from '../engine/audio'
 import {drawSky,stormFlash} from '../engine/atmosphere'
 import {reflected,wake,weatherAccent} from '../engine/response'
-import {useEffect,useRef} from 'react'
+import {useEffect,useLayoutEffect,useRef} from 'react'
 import {asset} from '../data'
 
 const {PI,sin,cos,exp,min,max,abs}=Math
@@ -18,7 +18,7 @@ const phaseTable=Float32Array.from({length:4096},(_,j)=>random(j))
 const n=(j:number)=>phaseTable[j&4095]
 type G=CanvasRenderingContext2D
 type Point=[number,number]
-import {area} from '../engine/shore'
+import {area,waterTexture} from '../engine/shore'
 const sprites=new Map<string,HTMLCanvasElement>()
 function sprite(color:string,haze=false){
   const key=color+Number(haze)
@@ -219,20 +219,6 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       X+=dx;Y+=dy;H=hi
     }
   }
-  function birds(x:number,y:number,s:number){
-    for(let j=0;j<6;j++){
-      const phase=fract(t/47+.31+.003*n(j+111)),d=.58+.3*n(13*j)
-      const u=x+phase*542+j*13+sin(t*.81+j)*3.7
-      const v=y+7.3*j-16*sin(t*.45+j*.84)+14*cos(phase*8)
-      const wing=.54+sin(9.6*t+j*12.1)*.87*cos(.64*t+j),a=.69*sin(PI*phase)
-      for(const h of [-1,1]){
-        const l=h*s*d
-        line(u,v,u+l,v-wing*d*s*.75,1.11,'#242726',a)
-        line(u+l,v-wing*d*s*.75,u+l*1.91,v+.53-wing*d*s*.92,.75,'#242726',a)
-      }
-    }
-  }
-
   if(i===0){
     g.save();distance.transform()
     // The anchored ships share the swell but have different masses. The
@@ -291,7 +277,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       light(x,y,6.3,'#ffa13a',.27+.21*sin(1.31*t+x)+.14*sin(5.65*t+y))
     }
     cable(123,116,212,390,22,1.38,'#100d0a')
-    birds(262,112,2.85)
+
   }
   if(i===1){
     g.save();distance.transform()
@@ -322,7 +308,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
       cable(x+3,y+4,X-2,Y+3,length*.68,.75,'#52603b')
     }
     light(405+278*sin(.17*t),190,230,'#fff5cc',.084+.038*cos(.43*t))
-    birds(69,152,2.44);g.restore()
+    g.restore()
   }
   if(i===2){
     g.save();distance.transform()
@@ -349,7 +335,7 @@ export function motion(g:G,i:number,t:number,plate?:HTMLImageElement,detailed=tr
     g.restore()
     cable(31,132,106,111,31,1.21,'#201c12')
     foam(462,465,65,4);foam(919,480,50,6)
-    birds(46,178,3.3)
+
   }
   if(i===3){
     g.save();distance.transform()
@@ -535,13 +521,13 @@ export function LivingWorld({shared,index,id,active,reduced:still,reading=false,
     // Do plate readbacks away from selection and outside animation callbacks.
     const timer=setTimeout(()=>{
       if(!im.isConnected||im.naturalWidth!==1280)return
-      const prep=()=>{if(im.isConnected){coastline(im,index)}}
+      const prep=()=>{if(im.isConnected){coastline(im,index);waterTexture(im,index)}}
       if(window.requestIdleCallback)window.requestIdleCallback(prep)
       else prep()
     },2100+index*1350)
     return ()=>clearTimeout(timer)
   },[index,active])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const c=ref.current,im=source.current
     if(!c||!im)return
     if(!active){
@@ -550,6 +536,9 @@ export function LivingWorld({shared,index,id,active,reduced:still,reading=false,
       const timer=window.setTimeout(()=>{c.width=16;c.height=9},1650)
       return ()=>window.clearTimeout(timer)
     }
+    // Do not let the outgoing world's holes sit on the next plate
+    // while that image is decoding. Switch both in the same paint.
+    if(waterHost.current)waterHost.current.style.visibility='hidden'
     const g=c.getContext('2d')
     if(!g)return
     const localSource=location.protocol==='file:'&&!window.treasureSnapshot
@@ -595,12 +584,10 @@ export function LivingWorld({shared,index,id,active,reduced:still,reading=false,
       if(!failed&&im.naturalWidth===1280&&waterHost.current&&!localSource){
         try{
           const pass=seaPass()
-          pass.attach(waterHost.current,im,index,motion,stop)
+          pass.attach(waterHost.current,im,index)
           waterHost.current.style.visibility="visible"
           pass.render(now,startX,view,fullWidth,stop)
-          c.style.visibility='hidden'
-          if(!stop)handle=nextFrame(frame)
-          return
+          if(!stop)fps=pass.low?20:Math.min(30,fps)
         }catch(error){
           failed=true
           waterHost.current.style.visibility='hidden'
@@ -642,14 +629,14 @@ export function LivingWorld({shared,index,id,active,reduced:still,reading=false,
     const observer=new ResizeObserver(restart)
     observer.observe(c)
     const host=waterHost.current
-    if(still)host?.addEventListener('faunaready',restart)
+
     document.addEventListener('visibilitychange',restart)
     const fallback=()=>{if(host)host.style.visibility='hidden'}
     im.addEventListener('error',fallback)
     im.addEventListener('load',restart)
     restart()
     return ()=>{
-      host?.removeEventListener('faunaready',restart)
+
       observer.disconnect()
       document.removeEventListener('visibilitychange',restart)
       im.removeEventListener('error',fallback)

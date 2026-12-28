@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('./dist/client/',import.meta.url))
 const read=(p,fmt='utf8')=>readFileSync(resolve(root,p),fmt)
-const dest=resolve(process.argv[2]||'dist/Tran-Minh-Phuong-V26.8.html')
+const dest=resolve(process.argv[2]||'dist/Tran-Minh-Phuong-V26.9.html')
 const media={},books=[]
 const catalogue=JSON.parse(readFileSync(new URL('./src/portfolio/albums.json',import.meta.url),'utf8'))
 const assets={}
@@ -22,7 +22,7 @@ const file=prefix=>'assets/'+dist.find(f=>f.startsWith(prefix)&&f.endsWith('.js'
 const worker=read(file('hero.worker-'),'base64')
 const paper=read(file('paper.worker-'),'base64')
 const code=(await build({entryPoints:[resolve(root,file('index-'))],bundle:true,minify:true,format:'esm',write:false,target:'es2022'})).outputFiles[0].text
-const bank=Object.fromEntries(readdirSync(resolve(root,'audio')).filter(f=>f.endsWith('.mp3')).map(f=>[f.slice(0,-4),read('audio/'+f,'base64')]))
+const bank=Object.fromEntries(readdirSync(resolve(root,'audio')).filter(f=>f.endsWith('.mp3')&&!['gull.mp3','bird.mp3'].includes(f)).map(f=>[f.slice(0,-4),read('audio/'+f,'base64')]))
 const setup='window.treasureAudio='+JSON.stringify(bank)+';window.treasureSnapshot='+JSON.stringify({books,assets,media}).replaceAll('<','\\u003c')+
  ';window.treasureSnapshot.worker=URL.createObjectURL(new Blob([Uint8Array.from(atob("'+worker+'"),x=>x.charCodeAt(0))],{type:"text/javascript"}));'+
  ';window.treasureSnapshot.paperWorker=URL.createObjectURL(new Blob([Uint8Array.from(atob("'+paper+'"),x=>x.charCodeAt(0))],{type:"text/javascript"}));'

@@ -39,7 +39,7 @@ fs.mkdirSync(dest,{recursive:true})
     await page.setViewportSize({width,height})
     for(const i of [0,1,2,3,4]){
      await page.evaluate(i=>show(i),i)
-     await page.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.fauna===String(i)&&inspect().world===i&&document.images[i].naturalWidth===1280,i,{timeout:60000})
+     await page.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.realm===String(i)&&inspect().world===i&&document.images[i].naturalWidth===1280,i,{timeout:60000})
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
      const sample=await page.evaluate(()=>inspect())
      rows.push({width,height,...sample})

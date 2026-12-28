@@ -331,10 +331,10 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
       <div ref={worldRef} className="absolute inset-0" style={{ transition: "filter 0.9s ease" }}>
         <div
           className="absolute inset-0"
-          style={{ transform: "translate3d(calc(var(--mx) * -0.9vw), calc(var(--my) * -0.6vh), 0)", transition: "transform 0.8s ease-out" }}
+          style={{ transform: "translate3d(calc(var(--mx) * 0.35vw), 0, 0)", transition: "transform 0.8s ease-out" }}
         >
           {WORLDS.map((wd, i) => (
-            <div key={wd.id} className="absolute inset-0" style={{ opacity: i === active ? 1 : 0, transition: reduced?"none":"opacity .68s ease-in-out" }}>
+            <div key={wd.id} className="absolute inset-0" style={{ opacity: i === active ? 1 : 0 }}>
               <LivingWorld shared={oceanHost} index={i} id={wd.id} active={i===active} reduced={reduced} reading={reading} quality={quality}/>
             </div>
           ))}

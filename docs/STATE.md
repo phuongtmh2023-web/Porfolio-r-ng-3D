@@ -46,3 +46,6 @@ V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and
 - Xưởng V26.7 bổ sung lông phủ theo biến dạng cánh, mí mắt, chi tiết bề mặt da và trục bơi giữ chiều dài. Dùng quy trình dựng và kiểm tra riêng xưởng như V26.6. GLB xuất dùng morph target, không có bộ xương để đổi hoạt cảnh. Chưa ghép vào nền.
 
 - V26.8 đưa 6 sinh vật vào 5 cảnh của portfolio. Màu sương theo lãnh địa, độ ướt theo mặt sóng, lông phủ gọn hơn ở xa. Bản Hải trình có hai lựa chọn theo dõi tại Đảo Ngọc. Dựng bằng npm run build, npm run offline và node labs/export.mjs dist/labs.
+
+- V26.9 dùng nguyên năm ảnh world-*.webp tại fbfd7a3. Chỉ bản xem thử trên nhánh review/v26.9-original-rail. Mặt nạ trong src/engine/shore.ts theo tọa độ 1280 × 720. Không dùng mô hình tàu của xưởng hoặc sinh vật trong portfolio. Xưởng và các nguồn gốc vẫn còn trong kho.
+- Dựng bằng npm run build và npm run offline. Với CHROME_BIN trỏ đến Chromium, chạy node tests/rail-motion.cjs để ghi riêng lớp cảnh ở 24 mẫu mỗi giây, node tests/background.cjs để đối chiếu 3 tỷ lệ, node tests/five-books.cjs 012340 reduce cho chu trình sách. Nhịp lấy mẫu không đo FPS thiết bị.

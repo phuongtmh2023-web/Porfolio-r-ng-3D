@@ -698,7 +698,7 @@ export class Wildlife{
    this.objects.visible=!still
    if(still){this.uniforms.girth.value=0;this.last=-1;this.previous=-1;return}
    const t=ocean.elapsed
-   if((i===2||i===1)&&!low){
+   if(!ambientOnly&&(i===2||i===1)&&!low){
      if(!this.shoal){this.shoal=new Shoal(this.uniforms);this.scene.add(this.shoal.mesh)}
      this.shoal.update(t,i,lo,hi,low)
    }

@@ -52,7 +52,7 @@ try{
    console.log('SELECT',i,JSON.stringify(stats))
    if(done.has(c))continue
    done.add(c)
-   await p.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.fauna===String(i),i)
+   await p.waitForFunction(i=>document.querySelector('canvas[data-tide]')?.dataset.realm===String(i),i)
    await shot('idle'+i)
    if(process.env.NO_OPEN)continue
    await click('.pt-method button')
