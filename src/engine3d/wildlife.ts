@@ -9,7 +9,7 @@ const V=T.Vector3,TAU=2*PI
 type Uniforms=Record<string,T.IUniform>
 type Spray={emit:(x:number,z:number,power:number,n:number,dx?:number,plumeY?:number)=>void}
 type Mark=[number,number,number]
-type Kind='snake'|'whale'|'fin'|'pterosaur'|'eagle'|'gull'|'tropic'
+export type Kind='snake'|'whale'|'fin'|'pterosaur'|'eagle'|'gull'|'tropic'
 const smoothstep=(a:number,b:number,x:number)=>smooth((x-a)/(b-a))
 function envelope(t:number,a:number,b:number,c:number,d:number){return smoothstep(a,b,t)*(1-smoothstep(c,d,t))}
 function profile(keys:Mark[],u:number,out:T.Vector2){
@@ -86,7 +86,7 @@ function* paint(kind:Kind){
 type Paint=Extract<ReturnType<ReturnType<typeof paint>['next']>,{done:true}>['value']
 const coats=new Map<Kind,Paint>()
 const brushes=new Map<Kind,ReturnType<typeof paint>>()
-function prepared(kind:Kind){
+export function prepared(kind:Kind){
  if(coats.has(kind))return true
  if(!brushes.has(kind)){
    const brush=paint(kind)
@@ -147,6 +147,10 @@ export class Skin{
 function shaded(kind:Kind,uniforms:Uniforms,wing=false){
  const aquatic=kind==='snake'||kind==='whale'||kind==='fin'
  const {map,bump}=coat(kind)
+ if(wing){
+   // A wing uses the full span as U. Keep its UVs off the beak and eye.
+   for(const t of [map,bump]){t.offset.x=.28;t.repeat.x=.71}
+ }
  const mat=new T.MeshStandardMaterial({map,normalMap:bump,metalness:0,roughness:aquatic?.55:.79,side:T.DoubleSide})
  mat.forceSinglePass=true
  mat.onBeforeCompile=sh=>{
@@ -255,7 +259,7 @@ export function encounter(i:number,elapsed:number){
  return {t,k,state:(snake?snakeStates:whaleStates)[k],visible:t>=stops[1]&&t<stops.at(-1)!,
    travel:snake?marks[k]+(marks[k+1]-marks[k])*min(1,f):0}
 }
-class Marine{
+export class Marine{
  private body:Body
  private fins:Skin[]=[]
  group=new T.Group()
@@ -334,6 +338,12 @@ class Marine{
      f.commit()
    }
  }
+ pose(t:number,travel:number){
+   if(this.snake)this.swimSnake(t,travel)
+   else this.swimWhale(t)
+   return this.body.path
+ }
+ bendDry(){this.body.bend(false)}
  update(spray:Spray,lo:number,hi:number){
    const {snake,body}=this
    this.uniforms.girth.value=0
@@ -341,8 +351,7 @@ class Marine{
    const {t,state,travel}=encounterAt
    this.group.visible=encounterAt.visible
    if(!this.group.visible){this.lastState='';return}
-   if(snake)this.swimSnake(t,travel)
-   else this.swimWhale(t)
+   this.pose(t,travel)
    let seen=false
    for(let j=0;j<body.path.length;j+=6){
      const p=body.path[j],x=640+p.x*500/(6-p.z)
@@ -387,7 +396,7 @@ class Marine{
 
 // Paired articulated wings. The leading edge bends at shoulder, elbow and
 // wrist. The trailing membrane carries a smaller, delayed pressure wave.
-class Flyer{
+export class Flyer{
  readonly group=new T.Group()
  private body:Body
  private wings:Skin[]=[]

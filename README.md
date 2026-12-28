@@ -68,3 +68,12 @@ Giữ lại [thông tin nguồn âm thanh](AUDIO_LICENSES.md), [danh mục âm t
 Portfolio có tên, email, số điện thoại công khai và ảnh sự kiện đã được chủ portfolio duyệt. Việc công bố portfolio không mặc nhiên cấp quyền tái sử dụng hình ảnh, thư mời, thông tin cá nhân hoặc nhãn hiệu cho mục đích khác. Khi làm bản riêng, hãy thay nội dung và tài nguyên bằng những gì bạn có quyền sử dụng.
 
 Giữ mã truy cập, tệp môi trường, dữ liệu cá nhân chưa duyệt và thông tin triển khai ngoài Git. Nếu triển khai dịch vụ riêng, cấu hình nhận dạng chủ sở hữu, cơ sở dữ liệu, kho ảnh và bí mật tại dịch vụ đó. Khi chạy cục bộ, bạn không cần tài khoản dịch vụ hoặc Git LFS.
+
+## Kiểm tra model V26.1
+
+Chạy `npm run dev` rồi mở `/labs/sea.html` hoặc `/labs/creature.html` trên máy cục bộ. Cả hai trang thử độc lập với danh mục công khai.
+
+- Trong cảnh cảng, thử cố định tàu, tạo sóng, nhìn sát mạn rồi về boong và thêm rương Harbor.
+- Trong xưởng sinh vật, kéo để xoay, cuộn để phóng to, đổi ánh sáng và dùng thanh thời gian. Chỉ một loài được dựng mỗi lần. Anaconda xuất GLB chuyển động 3 giây. Những mẫu còn lại chỉ xuất tư thế.
+- Chạy `node labs/export.mjs` để tạo hai HTML tự chứa ở `dist/labs`. Các tệp thử này không chứa nội dung CMS.
+- Khi có Playwright Core và biến `CHROME_BIN`, sau khi build chạy `node tests/carousel.cjs` để kiểm tải sách chậm và `node tests/reversal.cjs` để kiểm đổi hướng. Sau khi xuất hai lab, chạy `node tests/lab-qa.cjs` để kiểm GLB.

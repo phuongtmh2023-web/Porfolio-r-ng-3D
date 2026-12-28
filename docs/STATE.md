@@ -12,3 +12,10 @@
 - C chưa duyệt hình thể sinh vật. D BLOCKED tới khi B và từng model C đạt.
 - E NOT TESTED GPU thật, tài khoản Owner trực tuyến, đánh giá âm thanh bằng tai. Không bổ sung âm thanh chưa rõ nguồn.
 - Xem ASSETS.csv. Bước kế là kiểm hình học và nhịp sóng khi cố định rồi thả tàu.
+- A2 PASS Harbor và Emerald. Khi bật giảm chuyển động, sau khi buộc dây sẽ trở về tư thế đóng. Chế độ thường vẫn chạy đầy đủ.
+- B thử nghiệm riêng labs/sea.html dùng một camera, một bộ đệm độ sâu và 19 cột gỗ chung gốc với boong, mạn, tay vịn và rương tùy chọn.
+- B sửa lỗi vân lặp theo màn hình bằng tọa độ theo mét. Chưa duyệt đường chân trời và vùng tiếp xúc. Chưa thay nền của trang chính.
+- C thử nghiệm riêng labs/creature.html. Dùng lại rig V25, sửa UV cánh để loại màu mỏ. Anaconda có lưới và vật liệu riêng, giới hạn độ cong theo chiều dài.
+- C PASS nạp GLB bằng Three GLTFLoader, 16.185 đỉnh, màu 2048×384, normal và roughness, 25 tư thế, clip Pass 3 giây. Đây là morph animation.
+- C chưa đạt chuẩn ảnh. Mắt, vảy, nếp màng cánh, gốc vây và chuyển động trên đất cần kiểm riêng. Không ghép mẫu mới vào cảnh chính.
+- Không phát sinh phí dịch vụ hay tải model ngoài. Nguồn tạo model và xuất tệp nằm trong labs.

@@ -378,10 +378,13 @@ export class Director {
   private readDrawn=-1
   private loop = (now: number) => {
     this.raf = nextFrame(this.loop);
-    const dt = Math.max(0,Math.min(.065,(now-this.last)/1000));
+    const elapsed=Math.max(0,(now-this.last)/1000)
+    const dt = Math.min(.065,elapsed);
     this.last = now;
     if (this.phase === "opening"&&!this.reduced) this.tickOpening(dt * this.speed);
-    else if (this.phase === "closing") this.tickClosing(dt);
+    else if (this.phase === "closing") {
+      this.tickClosing(this.reduced?Math.min(.4,elapsed):dt)
+    }
     const sdt = dt * (this.phase === "opening" ? this.speed : 1);
     const changed=this.stage.optics.tick(dt)
     if(this.phase==="reading"){
@@ -392,8 +395,8 @@ export class Director {
       this.applyScene(dt);this.stage.render();audio.pose(this.stage.camera,this.stage.chest,this.book.group,this.lid.a,this.smokeRate);return
     }
     this.readDrawn=-1
-    this.advanceSim(sdt);
     if(this.phase==="idle")return;
+    this.advanceSim(sdt);
     this.emitSmoke(sdt);
     this.stage.smoke.update(Math.min(sdt, 0.08), this.stage.camera, this.stage.vh);
     this.book.update(dt, now);
@@ -494,6 +497,18 @@ export class Director {
       }
       if (ct > delay) {
         if(!this.fired.has('returnSound')){this.fired.add('returnSound');audio.archiveReturn()}
+        if(this.reduced){
+          // The accessibility path opens in place. Stay in the same pose
+          // through binding, then restore the closed rig without a camera flight.
+          this.lid={a:0,w:0,state:'closed',impacts:0}
+          this.light=this.lockP=0
+          this.setState("CHEST_CLOSING")
+          audio.lockEngage(this.world)
+          this.emit("CHEST_CLOSED")
+          this.setState("RETURN_TO_WORLD")
+          this.finishClose()
+          return
+        }
         const a = smooth((ct - delay) / 1.1);
         this.bk.fly = this.flyFrom*(1 - a); this.bk.rise = this.riseFrom;
         this.fade = 1-this.bk.fly;

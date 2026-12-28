@@ -35,7 +35,7 @@ vec2 plateUV(){
 }
 `
 
-const oceanVS=`
+export const oceanVS=`
 uniform vec4 waves[${waveCount}];
 uniform vec4 rings[${maxImpacts}];
 uniform vec2 extent;
@@ -105,7 +105,7 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(x+move.x,h,-z-move.y,1.);
 }
 `
-const oceanFS=screenMask+`
+export const oceanFS=screenMask+`
 uniform sampler2D surface;
 uniform vec3 deepColor;
 uniform vec3 lightColor;
@@ -135,7 +135,15 @@ void main(){
  float lightPath=exp(-pow(abs(uv.x-sun.x)*sun.y,2.));
  float glint=pow(max(0.,dot(normal,normalize(view+normalize(vec3(sun.x-.5,.16,-1.))))),11./rough);
  vec2 offset=vec2(6.*slope.x+field.z*4.,30.*field.z+4.*slope.y+grain*.49);
- vec3 base=texture2D(surface,uv+offset*vec2(1./1280.,1./720.)*(1.-depth*.72)).rgb;
+ #ifdef OPEN_SEA
+   // Two scales sampled from the same open-water swatch in metres.
+   vec2 st=at*vec2(.49,.83)+slope*.58+vec2(-.036*drift,.09*time);
+   vec3 base=texture2D(surface,st).rgb*.51+texture2D(surface,st*.581+vec2(.53,.09*time)).rgb*.49;
+   base*=.85+.16*grain+.09*sin(st.y*5.+sin(st.x));
+   base+=lightColor*lightPath*(.043+.11*fresnel);
+ #else
+   vec3 base=texture2D(surface,uv+offset*vec2(1./1280.,1./720.)*(1.-depth*.72)).rgb;
+ #endif
  vec3 col=mix(base,deepColor,.048+.071*depth);
  col*=1.-.39*contactShade;
  col*=1.+.30*(slope.y+.34*slope.x)+.036*grain;
@@ -146,12 +154,16 @@ void main(){
  col=mix(col,vec3(.85,.89,.86),min(.64,foam*.82)*(1.-.34*depth));
  float agitation=detail.z+.08*max(.0,detail.x-.1);
  col+=moon*vec3(.02,.27,.36)*smoothstep(.02,.12,agitation)*smoothstep(-.4,.71,grain);
- gl_FragColor=vec4(col,inside*.97);
+ #ifdef OPEN_SEA
+   gl_FragColor=vec4(col,1.-smoothstep(48.,150.,at.y));
+ #else
+   gl_FragColor=vec4(col,inside*.97);
+ #endif
 }`
 
 // A pool of water droplets in independent ballistic flight. The camera
 // projects them at their actual depth and the deck matte occludes them.
-class Spray{
+export class Spray{
  private points:T.Points
  private position=new Float32Array(384*3)
  private state=new Float32Array(384*7)

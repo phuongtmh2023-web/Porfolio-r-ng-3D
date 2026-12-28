@@ -1,0 +1,8 @@
+body{margin:0;background:#111b21;color:#ebd5ac;font:14px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh}
+nav{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;z-index:2}
+strong{font:600 13px Georgia;letter-spacing:.14em;text-shadow:0 1px 4px #000;padding:6px}
+button,select{background:#11191fe6;border:1px solid #dfc28980;color:inherit;border-radius:4px;padding:9px 12px;cursor:pointer}
+button:hover,button:focus-visible{border-color:#fff1b4}
+input{max-width:36vw;accent-color:#d1ac6d}
+output{position:fixed;bottom:12px;left:12px;color:#d6dfe0;font:12px monospace;text-shadow:0 1px 3px black}
