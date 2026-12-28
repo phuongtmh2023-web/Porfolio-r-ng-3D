@@ -90,6 +90,7 @@ export class Director {
     window.addEventListener("resize", this.onResize);
   }
   destroy() {
+    this.invalidate()
     cancelFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
     this.hinge?.stop();
@@ -153,21 +154,32 @@ export class Director {
 
   /* ───────────── preparation (chest + manuscript materials) ───────────── */
   get heroes(){return this.stage.heroes}
+  private generation=0
+  private archive:Promise<void>|null=null
   prepare(world: number, quality: Quality, single: boolean, _reduced: boolean) {
-    const key=world+'|'+quality+'|'+single
+    const key=['master-v25',world,quality,single].join('|')
     if(this.prepKey===key&&this.prep)return this.prep
+    this.invalidate()
+    const ticket=this.generation
     this.prepKey=key
     this.heroIdle=false
-    const asset=this.heroes.require(world)
-    // A closed volume belongs to the interior. Build it alongside the chest.
-    const manuscript=this.book.load(archiveForWorld(world),{single,quality,reduced:false})
-    this.prep=Promise.all([asset,manuscript]).then(async()=>{
-      if(this.prepKey!==key)return
-      await this.heroes.compile(world)
+    this.prep=this.heroes.require(world).then(async()=>{
+      if(ticket===this.generation)await this.heroes.compile(world)
     })
     return this.prep
   }
-  invalidate() { this.prepKey = ""; this.prep = null; }
+  // Only touch shared book geometry after the winning rig has been presented.
+  prepareArchive(world:number,quality:Quality,single:boolean){
+    const ticket=this.generation
+    return this.archive??=this.book.load(archiveForWorld(world),{single,quality,reduced:false}).then(async()=>{
+      if(ticket===this.generation)await this.heroes.compile(world,true)
+    })
+  }
+  invalidate() {
+    this.generation++
+    this.book.cancelLoad()
+    this.prepKey="";this.prep=null;this.archive=null
+  }
 
   readonly sound=audio;
   private heroIdle=false;
@@ -186,16 +198,6 @@ export class Director {
     try{return item.getBoundingClientRect()}finally{style.transform=prior}
   }
   private movement?:Animation
-  // A cold selection gives compositor feedback immediately. Keep the last
-  // approved 3-D rig visible while the worker prepares the actual next one.
-  signalSelection(direction:number,reduced:boolean){
-    if(reduced)return
-    const node=this.glCanvas
-    const current=getComputedStyle(node).transform
-    this.movement?.cancel()
-    this.movement=node.animate([{transform:current},{transform:'translateX('+(-Math.sign(direction)*Math.min(36,innerWidth*.04))+'px)'}],
-      {duration:240,easing:'ease-out',fill:'forwards'})
-  }
   async present(i:number,quality:Quality,reduced:boolean,commit:()=>void){
     const slot=document.querySelector<HTMLElement>('[data-selected-chest]')!
     const next=document.querySelector<HTMLElement>('[data-slot="'+i+'"]')!
@@ -210,6 +212,7 @@ export class Director {
     current.y=innerHeight-parseFloat(box.bottom)-current.height
     this.movement?.cancel()
     this.stage.setQuality(quality)
+    this.world=i
     this.showIdle(current)
     this.heroIdle=false
     this.heroes.reveal(i)
@@ -229,7 +232,7 @@ export class Director {
       await a.finished.catch(()=>{})
       if(a!==this.movement)return
     }
-    if(this.book.arch?.worldIdx===i&&this.heroes.state==='HERO_VISIBLE'){
+    if(this.world===i&&this.heroes.state==='HERO_VISIBLE'){
       this.heroes.unlock();this.heroIdle=true
     }
   }
@@ -240,11 +243,11 @@ export class Director {
     this.heroes.state='LOST'
   }
   showIdle(anchor?:DOMRect){
-    if(this.phase!=="idle" || !this.book.arch)return;
+    if(this.phase!=="idle")return;
     const hero=document.querySelector<HTMLElement>("[data-selected-chest]");
     if(!hero)return;
     this.heroIdle=!anchor;
-    this.world=this.book.arch.worldIdx;
+
     const st=this.stage;
     st.useChest(this.world);st.resize();
     const ch=st.chest!;
@@ -258,12 +261,12 @@ export class Director {
     st.renderer.toneMappingExposure=1.02;
     ch.setLid(0);ch.setLock(0);ch.root.position.set(0,DIM.FOOT,0);ch.root.rotation.set(0,0,0);
     ch.innerLight.visible=true;ch.innerLight.intensity=0;ch.setHandles(0,0);
-    this.book.group.visible=true;
+    this.book.group.visible=false;
     ch.bookSlot.getWorldPosition(this.book.group.position);
     this.book.group.position.y+=BK.cT*ch.bookSlot.scale.x;
     this.book.group.scale.copy(ch.bookSlot.scale);
     this.book.group.rotation.set(-Math.PI/2,0,0);
-    this.book.t=0;this.book.setTie(0);this.book.refresh();
+
     this.glCanvas.style.transition="none";this.glCanvas.style.opacity="1";
     this.root.style.opacity="1";
     st.render();
@@ -271,7 +274,7 @@ export class Director {
   }
   /* ───────────── OPEN ───────────── */
   async open(world: number, quality: Quality, reduced: boolean, single: boolean) {
-    if(this.phase!=="idle"||!this.heroIdle||!this.heroes.lock(world))return;
+    if(this.phase!=="idle"||!this.heroIdle||!this.archive||this.book.arch?.worldIdx!==world||!this.heroes.lock(world))return;
     this.heroIdle=false;
     this.phase = "opening";
     this.world = world; this.reduced = reduced; this.single = single;
@@ -283,10 +286,8 @@ export class Director {
     this.hero = { left:(innerWidth-r.width)/2, top: r.top, width: r.width, height: r.height };
     this.heroEls = [hero, ...(Array.from(hero.parentElement?.querySelectorAll("[data-hero-hide]") || []) as HTMLElement[])];
     this.cb.cinematic(true);
-    await this.prepare(world, quality, single, reduced);
-    // never open with another territory's archive (guards against overlapping loads)
-    if(this.phase!=='opening')return;
-    if (this.book.arch?.worldIdx !== world) await this.book.load(archiveForWorld(world), { single, quality, reduced: false });
+    await this.archive
+    if(this.phase!=='opening')return
     const st = this.stage;
     st.setQuality(quality); st.useChest(world); st.resize();
     // frame the 3-D chest exactly where the carousel's hero chest is

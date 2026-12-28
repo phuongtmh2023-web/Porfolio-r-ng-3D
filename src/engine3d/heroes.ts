@@ -216,47 +216,50 @@ export class PersistentHeroAssetManager{
   try{return await this.load(i,true)}
   catch(e){if(e instanceof DOMException)throw e;return this.load(i,true)}
  }
- async compile(i:number){
+ async compile(i:number,bookOnly=false){
   const e=this.assets.get(i)!
   const st=this.st,r=st.renderer
-  for(const m of e.material){
-   const p=m as T.MeshStandardMaterial
-   if(p.map&&p.isMeshStandardMaterial&&(!p.normalMap||!p.roughnessMap))throw Error('Missing PBR channels '+m.name)
-  }
-  prepareGems(e.ch.root)
-  // Yield between upload batches on a cold switch. A superseded selection
-  // cannot touch disposed geometries or publish its old camera pose.
-  let start=performance.now()
-  const token=this.warmToken
-  for(const t of e.maps){
-    if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
-    r.initTexture(t)
-    if(performance.now()-start>4){
-      await new Promise<void>(resolve=>setTimeout(resolve,0))
-      start=performance.now()
+  if(!bookOnly){
+    for(const m of e.material){
+     const p=m as T.MeshStandardMaterial
+     if(p.map&&p.isMeshStandardMaterial&&(!p.normalMap||!p.roughnessMap))throw Error('Missing PBR channels '+m.name)
     }
-  }
-  if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
-  if(st.chest&&st.chest!==e.ch){
-    const jobs=vertexJobs(r,e)
-    while(!uploadBatch(jobs,3)){
-      await new Promise<void>(resolve=>setTimeout(resolve,0))
+    prepareGems(e.ch.root)
+    // Yield between upload batches on a cold switch. A superseded selection
+    // cannot touch disposed geometries or publish its old camera pose.
+    let start=performance.now()
+    const token=this.warmToken
+    for(const t of e.maps){
       if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
+      r.initTexture(t)
+      if(performance.now()-start>4){
+        await new Promise<void>(resolve=>setTimeout(resolve,0))
+        start=performance.now()
+      }
     }
+    if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
+    if(st.chest&&st.chest!==e.ch){
+      const jobs=vertexJobs(r,e)
+      while(!uploadBatch(jobs,3)){
+        await new Promise<void>(resolve=>setTimeout(resolve,0))
+        if(this.disposed||this.assets.get(i)!==e||this.warmToken!==token)return
+      }
+    }
+  }else{
+    // Initialize cover, page and binding maps even on currently hidden leaves.
+    const warm=new Set<T.Texture>()
+    st.book.group.traverse(o=>{
+      if(o instanceof T.Mesh)for(const m of [o.material].flat())
+        for(const t of [m.map,m.normalMap,m.roughnessMap])if(t)warm.add(t)
+    })
+    warm.forEach(t=>r.initTexture(t))
   }
-  // Initialize cover, page and binding maps even on currently hidden leaves.
-  const warm=new Set<T.Texture>()
-  st.book.group.traverse(o=>{
-    if(o instanceof T.Mesh)for(const m of [o.material].flat())
-      for(const t of [m.map,m.normalMap,m.roughnessMap])if(t)warm.add(t)
-  })
-  warm.forEach(t=>r.initTexture(t))
   const lights=new T.Scene()
   lights.environment=st.prepareEnvironment(i)
   lights.add(st.key.clone(),st.rim.clone(),st.fill.clone(),st.read.clone(),st.readFill.clone(),e.ch.innerLight.clone())
   const group=new T.Group()
   // Target scene models the live lighting even when a previous hero is still displayed.
-  group.children=[...e.ch.root.children.filter(o=>o!==e.ch.innerLight),st.book.group]
+  group.children=bookOnly?[st.book.group]:e.ch.root.children.filter(o=>o!==e.ch.innerLight)
   await r.compileAsync(group,st.camera,lights)
   group.children=[]
   if(r.getContext().isContextLost())throw Error('WebGL unavailable')

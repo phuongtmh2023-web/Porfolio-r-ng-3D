@@ -1,0 +1,8 @@
+id,path,revision,rights,status,unit,up,rig,clips,lod
+hero-0..4,src/engine3d/chest.ts,0595f82,project,retained,m,Y,hinges,lock-lid-handles,master
+archive-0..4,src/engine3d/book.ts,26.1,project,retained,m,Y,leaves,turn-tie,master
+albums-7,src/portfolio/albums.json,0595f82,owner,approved-19-originals-19-thumbs,px,,,,
+audio-111,AUDIO_ASSET_MANIFEST.json,0595f82,AUDIO_LICENSES.md,retained-bytes,,,,,
+plate-1..5,public/images/world-*.webp,0595f82,project,retained,px,,,,
+snake-whale,src/engine3d/wildlife.ts,0595f82,project,unapproved,m,Y,path-loft,swim-dive,range-culling
+pterosaur-eagle-gull-tropic,src/engine3d/wildlife.ts,0595f82,project,unapproved,m,Y,wing-surface,flight,range-culling

@@ -1,7 +1,7 @@
-name: V25.0 build and source-integrity gate
+name: V26.1 build and source-integrity gate
 on:
   push:
-    branches: [main, v25.0-living-world]
+    branches: [main, v26.1-modular-repair]
   pull_request:
     branches: [main]
 
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: v250-qa-${{ github.ref }}
+  group: v261-qa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,18 +35,19 @@ jobs:
       - name: Create offline portfolio
         run: |
           npm run offline
-          test -s dist/Tran-Minh-Phuong-V25.0.html
+          test -s dist/Tran-Minh-Phuong-V26.1.html
       - name: Check offline reader and mobile pixel parity
         run: |
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright-core@1.56.1
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           export CHROME_BIN="$(command -v google-chrome)"
           node tests/offline-qa.cjs
+          node tests/carousel.cjs
           node tests/mobile-depth.cjs
       - name: Archive offline preview (not deployment)
         uses: actions/upload-artifact@v4
         with:
-          name: the-lost-treasures-v25-0-offline-preview
-          path: dist/Tran-Minh-Phuong-V25.0.html
+          name: the-lost-treasures-v26-1-offline-preview
+          path: dist/Tran-Minh-Phuong-V26.1.html
           if-no-files-found: error
           retention-days: 7

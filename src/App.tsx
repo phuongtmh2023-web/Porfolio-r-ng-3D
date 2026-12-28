@@ -170,8 +170,14 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   },[dir])
   useEffect(()=>{
     if(!dir||cine||dir.heroes.state==='LOST')return
-    if(dir.isFocused&&dir.stage.chest?.worldIdx===target&&dir.book.single===mobile&&dir.stage.quality===quality){readyWorld(target);return}
-    let live=true
+    if(prepared===target&&dir.isFocused&&dir.stage.chest?.worldIdx===target&&dir.book.single===mobile&&dir.stage.quality===quality){readyWorld(target);return}
+    let live=true,shown=false
+    const timeout=window.setTimeout(()=>{
+      if(!live)return
+      live=false
+      dir.invalidate()
+      warning(shown?'Sách tải quá lâu.':'Rương tải quá lâu.')
+    },120000)
     readyWorld(-1);warning('')
     const direction=offsetOf(target,active)<0?-1:1
     void dir.prepare(target,quality,mobile,reduced).then(async()=>{
@@ -183,14 +189,19 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
         if(jumpers.length)requestAnimationFrame(()=>requestAnimationFrame(()=>setJump([])))
       })
       if(!live)return
+      shown=true
+      await dir.prepareArchive(target,quality,mobile)
+      if(!live||dir.heroes.state==='LOST')return
+      clearTimeout(timeout)
       readyWorld(target)
       dir.heroes.predict(target,direction)
     }).catch(e=>{
       if(!live||dir.heroes.state==='LOST')return
       console.error('Hero readiness',String(e))
-      dir.invalidate();warning('Chưa tải được rương.')
+      clearTimeout(timeout)
+      dir.invalidate();warning(shown?'Chưa tải được sách.':'Chưa tải được rương.')
     })
-    return ()=>{live=false}
+    return ()=>{live=false;clearTimeout(timeout)}
   },[dir,target,quality,mobile,retry,cine])
 
   const select=useCallback((next:number)=>{
@@ -198,9 +209,8 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
     const n=(next+N)%N
     if(n===target)return
     audio.prepareScene(n)
-    dir.signalSelection(offsetOf(n,active),reduced)
     warmAll(true);readyWorld(-1);requestWorld(n);audio.uiTick()
-  },[cine,dir,target,active,reduced])
+  },[cine,dir,target])
   const step=useCallback((d:number)=>select(target+d),[target,select])
 
   const [menu,showMenu]=useState(false)
@@ -235,10 +245,10 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
   useEffect(()=>{showMenu(false);setSettings(false)},[route.mode])
   const notePosition=useCallback((id:string)=>{pageRef.current=id;position(id)},[position])
   const openChest=useCallback(()=>{
-    if(cine||route.mode!=='home')return
+    if(cine||route.mode!=='home'||target!==active)return
     if(reduced||fault)go(active)
     else open(active)
-  },[route.mode,reduced,fault,cine,active,open,go])
+  },[route.mode,reduced,fault,cine,active,target,open,go])
   const closeArchive=home
   // keyboard
   useEffect(() => {
@@ -374,7 +384,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
                 onMouseLeave={() => hero && setHover(false)}
                 onClick={() => {
                   if (drag.current.moved || cine) return;
-                  if (!hero) select(i);
+                  if (!hero || target!==active) select(i);
                   else openChest();
                 }}
                 className="absolute left-1/2 block border-0 bg-transparent p-0 outline-none"
@@ -443,7 +453,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
       <section style={fade} className="pt-bottom" onPointerDown={e=>e.stopPropagation()}>
         <div className="pt-carousel">
          <button type="button" aria-label={tr('Rương trước','Previous chest')} onClick={()=>step(-1)} className="arrow-btn prev"><Arrow dir="left" color={w.accent}/></button>
-         <div className="pt-info" data-target={target} aria-live="polite"><span>{pad(WORLDS[target].id)} / {pad(N)} · {WORLDS[target].world}</span><h2>{ARCHIVES[target].title}</h2></div>
+         <div className="pt-info" data-target={target} aria-live="polite"><span>{pad(WORLDS[active].id)} / {pad(N)} · {WORLDS[active].world}</span><h2>{ARCHIVES[active].title}</h2></div>
          <button type="button" aria-label={tr('Rương sau','Next chest')} onClick={()=>step(1)} className="arrow-btn next"><Arrow dir="right" color={w.accent}/></button>
         </div>
         <div className="pt-method">
@@ -507,7 +517,7 @@ export default function App({lang,route,go,open,home,photo,position}:Controls) {
         )}
       </div>
 
-      {entered&&!cine&&fault&&<div className="hero-fault" role="alert">{vi?fault:'3D view unavailable.'}<button onClick={()=>go(active)}>{tr('Đọc nhanh','Quick read')}</button>{fault&&<button className="hud-btn" style={{pointerEvents:'auto'}} onClick={()=>{if(dir?.heroes.state==='LOST')location.reload();else again(n=>n+1)}}>{tr('Thử lại','Retry')}</button>}</div>}
+      {entered&&!cine&&fault&&<div className="hero-fault" role="alert">{vi?fault:'3D view unavailable.'}<button onClick={()=>go(target)}>{tr('Đọc nhanh','Quick read')}</button>{fault&&<button className="hud-btn" style={{pointerEvents:'auto'}} onClick={()=>{if(dir?.heroes.state==='LOST')location.reload();else again(n=>n+1)}}>{tr('Thử lại','Retry')}</button>}</div>}
       {!window.treasureSnapshot&&<Access/>}
       {dir&&<Debug dir={dir} profile={profile} visible={debug}/>}
       {/* cinematic fade-in */}

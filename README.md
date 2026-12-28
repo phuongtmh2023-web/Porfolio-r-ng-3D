@@ -2,6 +2,10 @@
 
 Portfolio Việt – Anh của Trần Minh Phương. Năm rương tương ứng với Giới thiệu, Kinh nghiệm, Sự kiện, Dự án học tập và Liên hệ. Người xem có thể mở sách 3D, lật trang hoặc dùng chế độ Đọc nhanh.
 
+## V26.1 · Nhánh kiểm thử
+
+Rương trung tâm hiển thị ngay khi model đã sẵn sàng. Nút mở sách chờ bản thảo tương ứng. Xem [trạng thái](docs/STATE.md) và [tài nguyên](docs/ASSETS.csv).
+
 ## V25.0 · Bản thử nghiệm
 
 Nước và sinh vật dùng chung thời gian mô phỏng, hướng gió và tọa độ. Boong cùng lan can vẫn nằm trong ảnh nền gốc. Bộ điều khiển giữ rương 3D và nền cùng nhịp tàu khi cuốn sách còn trên boong. Chế độ thích ứng giảm hoạt động ở xa và tần suất hiệu ứng phụ. Khi bật giảm chuyển động trong hệ điều hành, cảnh sẽ đứng yên.
@@ -13,7 +17,7 @@ Nước và sinh vật dùng chung thời gian mô phỏng, hướng gió và t�
 Cài Git và Node.js 24 kèm npm. Dùng Chrome có WebGL 2 và bật tăng tốc đồ họa để xem các cảnh 3D. Máy chủ cục bộ dùng `node:sqlite`. Mở PowerShell hoặc Terminal tại thư mục bạn muốn dùng để lưu dự án.
 
 ```sh
-git clone --branch v25.0-living-world https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D.git
+git clone --branch v26.1-modular-repair https://github.com/phuongtmh2023-web/Porfolio-r-ng-3D.git
 cd Porfolio-r-ng-3D
 npm ci
 npm run check
@@ -34,7 +38,7 @@ Sau bước build, chạy lệnh sau.
 npm run offline
 ```
 
-Mở `dist/Tran-Minh-Phuong-V25.0.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
+Mở `dist/Tran-Minh-Phuong-V26.1.html` trực tiếp trong Chrome. Tệp mang theo trình dựng 3D, âm thanh, phông chữ, cảnh nền và bộ ảnh công khai có trong nguồn khi build. Chế độ ngoại tuyến chỉ để xem. Nút loa mặc định tắt, nhấn để bật âm thanh. Không đưa tệp xuất vào Git.
 
 ## Kiểm thử
 

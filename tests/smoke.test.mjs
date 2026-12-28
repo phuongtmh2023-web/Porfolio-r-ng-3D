@@ -52,7 +52,7 @@ test('Local adapter serves anonymous shelf, main page and static resources', asy
   try {
     const response = await fetch(base)
     assert.equal(response.status,200)
-    assert.match(await response.text(),/name="version" content="25.0"/)
+    assert.match(await response.text(),/name="version" content="26.1"/)
     const data = await (await fetch(base+'api/shelf')).json()
     assert.equal(data.books.length,5)
     assert.ok(!data.identity.owner)

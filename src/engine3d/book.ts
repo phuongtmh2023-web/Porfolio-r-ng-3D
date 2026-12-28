@@ -78,6 +78,7 @@ export class Book3D {
   canvas: HTMLCanvasElement | null = null;
 
   private loadTok = 0;
+  cancelLoad(){this.loadTok++}
   private turning: Turning | null = null;
   private peek = 0; private peekTarget = 0; private cornerY = 0;
   private listeners: ((v: BookView) => void)[] = [];

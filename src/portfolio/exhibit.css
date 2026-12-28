@@ -71,6 +71,6 @@
 @media(prefers-reduced-motion:reduce){.ptop,.pt-bottom,.pt-heading{transition:none!important}}
 
 /* Keep a matching still in the slot only until the first GPU frame is ready. */
-.stage:has(.cine[style*="display: none"]) [data-hero-img]{visibility:visible!important}
+.stage [data-hero-img]{visibility:hidden!important}
 .pt-options .prefs .hud-btn{min-height:44px}
 @media(max-width:365px){.ptop .pt-mark{font-size:11px;letter-spacing:.04em}.ptop{gap:2px}.pt-mark svg{width:22px}.ptop{padding-left:7px;padding-right:96px}.pt-lang{padding:0}}
