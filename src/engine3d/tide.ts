@@ -1,4 +1,5 @@
 import {audio} from '../engine/audio'
+import {spume} from './spume'
 import {Wildlife} from './wildlife'
 import * as T from 'three'
 import {ocean,horizon,drafts,waveCount,maxImpacts,weather,rail,windSign} from '../engine/ocean'
@@ -65,7 +66,11 @@ void main(){
    chop+=w.z*length(w.xy)*f;
    trail+=w.z*length(w.xy)*sin(a+.86);
  }
- h+=wall*max(0.,h)*.57;
+ // Differentiate the same raised crest used for displacement.
+ float runup=max(0.,h)*.57;
+ slope*=1.+wall*step(0.,h)*.57;
+ slope-=1.62*wall*runup*vec2(.058*x,1.);
+ h+=wall*runup;
  float energy=0.;
  for(int j=0;j<${maxImpacts};j++){
    vec4 r=rings[j];
@@ -107,9 +112,7 @@ void main(){
 `
 export const oceanFS=screenMask+`
 uniform sampler2D surface;
-#ifdef OPEN_SEA
 uniform sampler2D spume;
-#endif
 uniform vec3 deepColor;
 uniform vec3 lightColor;
 uniform vec3 sun;
@@ -129,12 +132,10 @@ void main(){
  vec2 u=at*vec2(6.7,9.5)-vec2(.88*drift,-2.7*time);
  float a=sin(u.x+u.y+.44*sin(u.y*1.57));
  float b=cos(2.31*u.y-.88*u.x-1.31*time);
- #ifdef OPEN_SEA
    // Suppress subpixel normal oscillations in the distance.
    vec2 span=fwidth(u);
    float resolved=1.-smoothstep(.8,3.,span.x+2.31*span.y);
    a*=resolved;b*=resolved;
- #endif
  float grain=a*.61+b*.39;
  vec2 slope=field.xy+vec2(a,b)*(.029-.019*depth);
  vec3 normal=normalize(vec3(-slope.x,1.,slope.y));
@@ -164,7 +165,6 @@ void main(){
  float foam=smoothstep(.165,.26,detail.x+.036*grain)*smoothstep(.06,.14,length(slope)+.04);
  foam+=.32*smoothstep(.185,.25,detail.y+.048*grain);
  foam+=smoothstep(.025,.20,detail.z)*(.70+.23*grain);
- #ifdef OPEN_SEA
    // Break up the crest as it drains. The contact term comes from
    // displaced water, never a line at a constant height on the rail.
    vec2 flow=at*vec2(.76,.97)+.21*slope-vec2(.062*drift,-.083*time);
@@ -172,6 +172,7 @@ void main(){
    density+=.5*texture2D(spume,flow*2.8+vec2(.029*time,0.)).r;
    float coverageFoam=smoothstep(.73,.91,density+.052*min(1.,foam));
    foam=min(foam,1.1)*(.12+.88*coverageFoam);
+ #ifdef OPEN_SEA
    col+=vec3(.21,.31,.37)*fresnel*(.19+.11*grain);
  #endif
  col=mix(col,vec3(.85,.89,.86),min(.64,foam*.82)*(1.-.34*depth));
@@ -224,7 +225,8 @@ export class Spray{
      this.state[k]=x;this.state[k+1]=y;this.state[k+2]=z
      this.state[k+3]=dx+.17*wind+Math.cos(angle)*spread*this.random()
      this.state[k+4]=(.57+this.random())*power
-     this.state[k+5]=Math.sin(angle)*spread*.78
+     const normal=Math.sin(angle)*spread*.78
+     this.state[k+5]=z-rail(x)<.05?Math.abs(normal):normal
      this.state[k+6]=ocean.time
    }
  }
@@ -247,7 +249,12 @@ export class Spray{
      if(t>1.6||a[k+4]===0)continue
      const x=a[k]+a[k+3]*t,z=a[k+2]+a[k+5]*t
      const y=a[k+1]+a[k+4]*t-4.905*t*t
-     if(y<-.15||z<rail(x)-.2)continue
+     // No spray behind the hull or below a crest. Falling drops retire
+     // at their actual re-entry height, including during a high swell.
+     if(z<rail(x)-.012||y<-.52)continue
+     if(t>.035&&a[k+4]<9.81*t&&y<=ocean.height(x,z)){
+       a[k+4]=0;continue
+     }
      v[n++]=x;v[n++]=y;v[n++]=-z
    }
    const geo=this.points.geometry,attr=geo.attributes.position as T.BufferAttribute
@@ -268,6 +275,7 @@ export class Tide{
  private camera=new T.PerspectiveCamera(Math.atan(360/500)*360/Math.PI,1280/720,.1,220)
  private cache=new Map<number,ReturnType<typeof textures>>()
  private u={
+   spume:{value:spume()},
    girth:{value:0},spine:{value:new Float32Array(7*4)},
    coverage:{value:null as T.Texture|null},surface:{value:null as T.Texture|null},
    crop:{value:new T.Vector4()},extent:{value:new T.Vector2()},eye:{value:2},
@@ -367,6 +375,7 @@ export class Tide{
  dispose(){
    const gl=this.r.getContext() as WebGL2RenderingContext
    for(const q of this.queries)gl.deleteQuery(q)
+   this.u.spume.value.dispose()
    this.wildlife.dispose()
    this.cache.forEach(t=>{t.surface.dispose();t.coverage.dispose()})
    this.scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){o.geometry.dispose();o.material.dispose()}})

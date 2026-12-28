@@ -175,7 +175,7 @@ function shaded(kind:Kind,uniforms:Uniforms,wing=false){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.023,.014,.009),.48)*vane;`:''}
     `)
     .replace('#include <opaque_fragment>',`
-      ${aquatic?'float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight+=vec3(.18,.29,.38)*(.04+.57*rim+.19*pow(max(0.,normal.y),8.)); outgoingLight=mix(outgoingLight,vec3(.014,.064,.07),.88*smoothstep(-.015,.26,below));':''}
+      ${aquatic?'float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight+=vec3(.18,.29,.38)*(.03+.19*rim)*smoothstep(-.34,.0,below); outgoingLight=mix(outgoingLight,vec3(.014,.064,.07),.88*smoothstep(-.015,.26,below));':''}
       #include <opaque_fragment>
     `)
  }
@@ -220,9 +220,11 @@ class Body{
        }
        if(this.kind==='snake'&&u<.034&&h>0)h+=.022*exp(-((u-.018)**2)*64000)*exp(-((abs(sin(a))-.81)**2)*45)
        if(this.kind==='pterosaur')h+=.185*envelope(u,.19,.322,.329,.34)*max(0,-cos(a))**6
-       const y=p.y+normal.y*h,depth=water?level-y:-1
+       const x=p.x+side.x*w+normal.x*h,z=p.z+side.z*w+normal.z*h
+       const y=p.y+normal.y*h
+       const depth=water?(this.kind==='whale'?ocean.height(x,-z):level)-y:-1
        const refract=water&&depth>0?min(depth,.36)*.24:0
-       s.xyz.setXYZ(k,p.x+side.x*w+normal.x*h,y+refract,p.z+side.z*w+normal.z*h)
+       s.xyz.setXYZ(k,x,y+refract,z)
        s.depth.setX(k,depth)
      }
    }
@@ -328,11 +330,11 @@ export class Marine{
        const x=root.x+(tail?.64*v**1.6:1.53*v)-.04
        const z=root.z+sign*(span+(tail?0:.53))
        const y=root.y+(tail?.19*v*sin(2*t)+v*v*.17:-.21-.33*v+.21*sin(.81*t-1.8*v)*v)
-       const h=ocean.height(x,-z)
        for(let n=0;n<=f.cols;n++){
          const k=i*(f.cols+1)+n,a=TAU*n/f.cols
          const Y=y+.15*width*sin(a)
-         f.xyz.setXYZ(k,x+width*cos(a),Y,z);f.depth.setX(k,h-Y)
+         const X=x+width*cos(a)
+         f.xyz.setXYZ(k,X,Y,z);f.depth.setX(k,ocean.height(X,-z)-Y)
        }
      }
      f.commit()
@@ -388,7 +390,7 @@ export class Marine{
      spray.emit(blowhole.x,-blowhole.z,4.25+1.82*max(0,1-(t-15)),14,-.35,blowhole.y+.57)
    }
    const tail=body.path.at(-1)!
-   if(!snake&&state==='DIVE'&&tail.y>0&&ocean.time-this.lastSpray>.12){
+   if(!snake&&state==='DIVE'&&tail.y>ocean.height(tail.x,-tail.z)&&ocean.time-this.lastSpray>.12){
      this.lastSpray=ocean.time;spray.emit(tail.x,-tail.z,.95,9);ocean.hit(tail.x,-tail.z,.09)
    }
  }
@@ -666,7 +668,7 @@ export class Wildlife{
    if(this.world!==i)this.select(i)
    if(this.shoal)this.shoal.mesh.visible=false
    this.objects.visible=!still
-   if(still){this.uniforms.girth.value=0;this.last=-1;return}
+   if(still){this.uniforms.girth.value=0;this.last=-1;this.previous=-1;return}
    const t=ocean.elapsed
    if((i===2||i===1)&&!low){
      if(!this.shoal){this.shoal=new Shoal(this.uniforms);this.scene.add(this.shoal.mesh)}
@@ -683,7 +685,7 @@ export class Wildlife{
      }
      this.ejecta?.update(spray,low)
    }
-   if(t-this.previous>=(low?1/16:1/28)||this.previous<0){
+   if(t-this.previous>=(low?1/30:1/60)-.0001||this.previous<0){
      this.previous=t
      if(i<4&&prepared(skyKinds[i])&&t>1.3&&!this.flyer){
        this.flyer=new Flyer(skyKinds[i],this.uniforms);this.objects.add(this.flyer.group)
@@ -692,7 +694,7 @@ export class Wildlife{
    }
    if((i===1?prepared('snake'):i===4&&prepared('whale')&&prepared('fin'))&&t>3.5){
      if(!this.marine){this.marine=new Marine(i===1,this.uniforms);this.objects.add(this.marine.group)}
-     if(this.last<0||t-this.last>=(low?1/30:1/60)){this.last=t;this.marine.update(spray,lo,hi)}
+     if(this.last<0||t-this.last>=(low?1/30:1/60)-.0001){this.last=t;this.marine.update(spray,lo,hi)}
    }
  }
  dispose(){

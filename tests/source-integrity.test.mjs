@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 
 // Runs without a Vite build or external dependencies. These hashes are
-// calculated from the approved V24.6 handover, not from V26.2 output.
+// calculated from the approved V24.6 handover, not from V26.3 output.
 const base = new URL('../', import.meta.url)
 const read = name => readFileSync(new URL(name, base))
 const hash = name => createHash('sha256').update(read(name)).digest('hex')
@@ -45,10 +45,10 @@ test('All 111 credited audio assets survive byte-for-byte', () => {
   }
 })
 
-test('V26.2 declares matching metadata and local editing remains in source', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '26.2.0')
-  assert.equal(JSON.parse(read('package-lock.json')).version, '26.2.0')
-  assert.match(read('index.html').toString(), /name="version" content="26\.2"/)
+test('V26.3 declares matching metadata and local editing remains in source', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '26.3.0')
+  assert.equal(JSON.parse(read('package-lock.json')).version, '26.3.0')
+  assert.match(read('index.html').toString(), /name="version" content="26\.3"/)
   assert.match(read('src/components/Access.tsx').toString(), /access|owner|login/i)
   assert.match(read('src/App.tsx').toString(), /lang|language/)
   assert.match(read('src/engine/director.ts').toString(), /audio\.lockEngage/)

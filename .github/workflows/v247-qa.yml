@@ -1,4 +1,4 @@
-name: V26.2 build and source-integrity gate
+name: V26.3 build and source-integrity gate
 on:
   push:
     branches: [main, v26.1-modular-repair]
@@ -35,7 +35,7 @@ jobs:
       - name: Create offline portfolio
         run: |
           npm run offline
-          test -s dist/Tran-Minh-Phuong-V26.2.html
+          test -s dist/Tran-Minh-Phuong-V26.3.html
       - name: Check offline reader and mobile pixel parity
         run: |
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright-core@1.56.1
@@ -47,7 +47,7 @@ jobs:
       - name: Archive offline preview (not deployment)
         uses: actions/upload-artifact@v4
         with:
-          name: the-lost-treasures-v26-2-offline-preview
-          path: dist/Tran-Minh-Phuong-V26.2.html
+          name: the-lost-treasures-v26-3-offline-preview
+          path: dist/Tran-Minh-Phuong-V26.3.html
           if-no-files-found: error
           retention-days: 7

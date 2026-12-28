@@ -1,4 +1,4 @@
-# Trạng thái V26.2 · 28/12/2026
+# Trạng thái V26.3 · 28/12/2026
 
 - Gốc Git 0595f82 trên v25.0-living-world. Nhánh thử v26.1-modular-repair. Không đổi main hay website.
 - A PASS ca cô lập tests/carousel.cjs trên Chromium SwiftShader, 390×844 DPR 2, giảm chuyển động, chặn riêng book.load.
@@ -22,7 +22,9 @@
 - FAIL nhịp khung. Khoảng rAF dài nhất 16347→13873 ms. Lần thăm dò khác đã thấy chờ tăng, chưa chứng minh giảm ổn định. Không có GPU timer thật hay FPS iPhone.
 - PASS mở và đóng Emerald, không lỗi GL, 14 kiểm thử Node, build và xuất HTML. Tiếp theo đối chiếu trên GPU thật, ưu tiên thời gian chờ render đầu.
 - A3 PASS 93366a8 trên GitHub Actions. Kiểm cục bộ 0→1→2→3→4→0, mở, lật, zoom và đóng đủ năm sách. UUID giữ trong từng lượt, về 0 sau khi bị loại khỏi cache có thể dựng lại.
-- B PARTIAL labs/ship.ts, rigging.ts, spume.ts et tide.ts sous OPEN_SEA. Sáu hàng ván, dây ba tao, đèn, camera sát mạn, bọt theo dòng và lọc gợn xa. Chưa duyệt hình ảnh mọi góc máy.
+- B PARTIAL labs/ship.ts, rigging.ts, spume.ts và tide.ts trong OPEN_SEA. Sáu hàng ván, dây ba tao, đèn, camera sát mạn, bọt theo dòng và lọc gợn xa. Chưa duyệt hình ảnh mọi góc máy.
 - C PARTIAL anaconda.ts, anatomy.ts, plumage.ts. Sửa vảy và mặt, màng cánh và vây, lông đại bàng. Cần tinh chỉnh khớp vai, mắt, lông và thử tiếp xúc trong môi trường.
 - PASS xuất và nạp lại 6 GLB bằng tests/lab-qa.cjs và tests/encounters.cjs. 25 mẫu trong 3 giây, hình học biến dạng. Chưa phải rig xương hay chu kỳ hoàn chỉnh.
 - Tệp thử riêng, chưa đưa lên website. Tiếp theo kiểm Emerald và thời gian khựng trên GPU thật trước khi tích hợp.
+- V26.3 B1 PASS tests/background.cjs, Chromium 158 SwiftShader. Năm cảnh × 960×380, 390×844, 960×540. Sai lệch dọc lớn nhất ở 3 điểm tính theo khung CSS giảm 28,98 xuống dưới 0,01 px. Không đo sai số của từng nét vẽ.
+- Trong ứng dụng, host WebGL theo đúng mốc 60% của ảnh nền. Bọt vỡ theo trường nhiễu, giọt dừng khi rơi lại vào sóng. Điều chỉnh nhịp cập nhật sinh vật và độ sâu thân, vây cá voi.

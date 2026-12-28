@@ -10,13 +10,13 @@ p.setDefaultTimeout(240000)
 const shot=async name=>{if(process.env.QA_OUT){fs.mkdirSync(process.env.QA_OUT,{recursive:true});await p.screenshot({path:process.env.QA_OUT+'/offline-'+name+'.png',timeout:90000})}}
 const click=sel=>p.evaluate(sel=>{const b=document.querySelector(sel);if(!b||b.disabled)throw Error(sel);b.click()},sel)
 try{
- await p.goto(pathToFileURL('dist/Tran-Minh-Phuong-V26.2.html').href,{waitUntil:'domcontentloaded'})
+ await p.goto(pathToFileURL('dist/Tran-Minh-Phuong-V26.3.html').href,{waitUntil:'domcontentloaded'})
  const meta=await p.evaluate(async()=>{
  const pics=Object.entries(treasureSnapshot.assets).filter(([name])=>name.startsWith('albums/'))
  for(let [,url] of pics){const image=new Image;image.src=url;await image.decode();if(!image.width)throw Error('empty')}
  return [document.querySelector('meta[name=version]').content,pics.length,Object.keys(treasureAudio).length]})
  console.log('decoded',meta)
- assert.deepEqual(meta,['26.2',38,111])
+ assert.deepEqual(meta,['26.3',38,111])
  const ready='.pt-method button:first-child:not(:disabled)'
  await p.waitForSelector(ready)
  console.log('ready',await p.evaluate(()=>[performance.now(),document.querySelector('[data-tide]')?.dataset.tide,document.querySelector('.pt-method').innerText]))

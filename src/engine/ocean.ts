@@ -85,7 +85,7 @@ export class Ocean{
    for(let p=0;p<r.length;p+=4){
      if(!r[p+3])continue
      const age=r[p+2],d=hypot(x-r[p],z-r[p+1]),q=3.95*age-d
-     if(q>=0)h+=r[p+3]*sin(5*q)*exp(-q*.77-age*.45)/(1+.35*d)
+     if(q>=0&&q<7)h+=r[p+3]*sin(5*q)*exp(-q*.77-age*.45)/(1+.35*d)
    }
    return h
  }

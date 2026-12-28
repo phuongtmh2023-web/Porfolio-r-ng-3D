@@ -562,6 +562,15 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
     const resize=()=>{
       const w=c.clientWidth,h=c.clientHeight
       const width=Math.max(w,h*16/9)
+      // The plate uses object-fit: cover with a 60% vertical anchor. The
+      // GPU already crops X on portrait displays. Crop Y here on ultrawide
+      // displays instead of stretching the coverage matte over the whole box.
+      const host=waterHost.current
+      if(host){
+        const height=width*9/16
+        host.style.height=height+'px'
+        host.style.top=((h-height)*.6)+'px'
+      }
       const [lo,hi,start,span]=visibleSpan(index,w,h)
       left=lo;right=hi;startX=start;view=span
       const size=min(cap,max(60,Math.ceil(width*(window.devicePixelRatio||1)/16)))
@@ -638,7 +647,7 @@ export function LivingWorld({index,id,active,reduced:still,reading=false,quality
   const [percent,vw]=framing[index]
   const objectPosition=vw?`min(50%, calc(${percent}% + ${vw}vw)) 60%`:'50% 60%'
   const tint=['#59636a','#62817c','#ad8257','#7a3630','#31577f'][index]
-  return <div className="absolute inset-0" style={{transform:'scale(1.105)',background:'radial-gradient(ellipse at 52% 42%, '+tint+', #0d1622 78%)'}}>
+  return <div className="absolute inset-0" style={{overflow:'hidden',transform:'scale(1.105)',background:'radial-gradient(ellipse at 52% 42%, '+tint+', #0d1622 78%)'}}>
     <img ref={source} src={asset(`world-${id}.webp`)} alt="" draggable={false} decoding="async"
       fetchPriority={active?'high':'low'} className="h-full w-full object-cover" style={{objectPosition}}
       onError={e=>{
