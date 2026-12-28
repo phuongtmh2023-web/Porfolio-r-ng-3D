@@ -404,6 +404,7 @@ export class Tide{
          if(this.world===i)this.r.domElement.parentElement?.dispatchEvent(new Event('faunaready'))
        }).catch(error=>console.warn('Encounter unavailable',error))
      }
+     bank.active?.enter()
      this.scene.add(bank.scene)
      delete this.r.domElement.dataset.fauna
      const t=this.cache.get(i)??textures(plate,i,motion)
@@ -498,7 +499,7 @@ export class Tide{
    u.drift.value=weather(i,ocean.seconds).drift;u.time.value=ocean.seconds
    this.wildlife.update(i,start,start+span,this.low,still,this.spray,true)
    const active=this.banks.get(i)?.active
-   active?.update(still)
+   active?.update(still,this.low)
    if(!still)this.spray.update(this.low)
    const gl=r.getContext() as WebGL2RenderingContext,e=this.meter
    const q=e&&++this.frame%8===0&&this.queries.length<3?gl.createQuery():null

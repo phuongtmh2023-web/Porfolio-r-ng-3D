@@ -50,3 +50,16 @@ export function fleck(x:number,y:number){
  u*=u*(3-2*u);v*=v*(3-2*v)
  return (1-v)*((1-u)*grain(a,b)+u*grain(a+1,b))+v*((1-u)*grain(a,b+1)+u*grain(a+1,b+1))
 }
+
+// Tile boundaries are also scheduling points. No extra animation loop.
+export async function paintInSlices<T>(brush:Generator<void,T,void>){
+ let start=performance.now()
+ for(;;){
+   const res=brush.next()
+   if(res.done)return res.value
+   if(performance.now()-start>=3){
+     await new Promise<void>(resume=>setTimeout(resume,0))
+     start=performance.now()
+   }
+ }
+}

@@ -1,3 +1,4 @@
+import {paintInSlices} from './surface-detail'
 import {ruff} from './feathers'
 import {SurfaceDetail,grain} from './surface-detail'
 import {hindlimbs} from './tarsi'
@@ -41,10 +42,12 @@ function station(line:number[][],u:number){
 function remap(x:number,a:number,b:number,c:number,d:number,limit:number){
  return x<a?x*c/a:x<b?c+(x-a)*(d-c)/(b-a):d+(x-b)*(limit-d)/(limit-b)
 }
-function cranialMap(kind:Species){
+function* cranialMap(kind:Species){
  const w=768,h=320,surface=new SurfaceDetail(w,h)
  const p=kind==='pterosaur',e=kind==='eagle',g=kind==='gull'
- for(let i=0;i<w;i++)for(let j=0;j<h;j++){
+ for(let i=0;i<w;i++){
+   if(i%8===0)yield
+   for(let j=0;j<h;j++){
    const u=remap(i/w,.235,.63,.1875,.3125,1),v=remap(abs(j/h-.5),.096,.372,.125,.28125,.5),k=4*(i+w*j)
    const belly=smooth(v,.225,.339)
    const fine=sin(i*137+j*93)*cos(i*47-j*19)
@@ -67,7 +70,17 @@ function cranialMap(kind:Species){
    const dapple=smooth(shaft,.73,.98)
    const plumes=smooth(u,.183,.272)*(1-smooth(u,.62,.85))
    if(!p){
-     const contrast=e?1:g?.29:.67
+     // Barbs follow the sweep from the orbit into the cheek. Break up
+     // the straight rows of the older atlas around the brow and throat.
+     const guard=smooth(u,.174,.223)*(1-smooth(u,.43,.55))
+     const flow=88*v+8*u+1.16*sin(19*u+5*v)+.21*sin(48*v-16*u)
+     const lock=grain(Math.floor(flow),Math.floor(29*u+.46*sin(19*v)))
+     const hair=cos(6.28*flow+.78*cos(38*u)+.65*lock)
+     const fringe=guard*(.12*hair+.31*(lock-.46)+.06*sin(12.56*flow+3*u))
+     tone+=fringe*(e?1:g?.52:.89)
+     rough+=.045*guard+.035*fringe
+     relief+=.45*fringe
+     const contrast=e?1:g?.35:.67
      tone+=plumes*contrast*(-.32+.38*vane+.29*shaft+.39*dapple-.29*abs(cross))
      relief+=plumes*(.18*shaft+.048*sin(44*cross-22*shaft))
      const browLight=bell((v-.146+.031*cos(26*u))/.023)*bell((u-.285)/.112)
@@ -79,7 +92,9 @@ function cranialMap(kind:Species){
      }
    }
    if(p){
-     rough=.62+.14*fine
+     const scales=cos(165*u+4*sin(64*v))*cos(119*v+2*sin(87*u))
+     rough=.65+.16*fine+.056*scales
+     tone*=.91+.084*scales+.13*tuft
      relief=.015*quill+.042*fine
      const crest=bell((u-.267)/.055)*bell(v/.1)
      r+=108*crest;green+=35*crest;b+=6*crest
@@ -90,7 +105,9 @@ function cranialMap(kind:Species){
      r=p?96+u*270:204;green=p?62+u*134:145;b=p?43:39
      tone=(.9+.11*cos(v*11)+.04*fine)*(1-.86*seam)*(1-.89*nares)
      if(e)tone*=.22+.78*smooth(u,.052,.142)
-     rough=.45+.19*seam+.046*fine
+     const keratin=sin(218*v+u*35+1.63*sin(u*48)+fine)
+     tone*=.94+.033*keratin+.066*fine
+     rough=.52+.16*seam+.048*fine+.034*keratin
      relief=.018*fine-.37*seam-.44*nares
    }
    const ex=(u-.238)/(p?.013:.018),ey=(v-.204)/.037
@@ -111,15 +128,16 @@ function cranialMap(kind:Species){
    }
    surface.write(k,r*tone,green*tone,b*tone,relief,rough)
  }
+ }
  return surface.finish(.88)
 }
-export function flightBody(group:T.Group,kind:Species,studio=false){
+export async function flightBody(group:T.Group,kind:Species,studio=false){
  const body=group.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  const p=kind==='pterosaur',e=kind==='eagle',g=kind==='gull'
  const feet=p||e?hindlimbs(group,p):null
  const skin=new Skin(96,32)
  body.geometry.dispose();body.geometry=skin.geo;body.material.side=T.DoubleSide
- body.material.map?.dispose();body.material.normalMap?.dispose();Object.assign(body.material,cranialMap(kind))
+ body.material.map?.dispose();body.material.normalMap?.dispose();Object.assign(body.material,await paintInSlices(cranialMap(kind)))
  const rest=new Float32Array(skin.xyz.count*3)
  for(let i=0;i<=96;i++){
    const u=i/96

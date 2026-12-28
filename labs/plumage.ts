@@ -47,10 +47,10 @@ function coverts(kind:Kind){
  }
  return new T.MeshStandardMaterial({...s.finish(.91,false),side:T.DoubleSide})
 }
-export function plumage(group:T.Group,kind:Kind='eagle',studio=false){
- const watch=flightBody(group,kind,studio),flight=flightMotion(kind,studio)
+export async function plumage(group:T.Group,kind:Kind='eagle',studio=false,primary?:T.MeshStandardMaterial){
+ const watch=await flightBody(group,kind,studio),flight=flightMotion(kind,studio)
  const e=kind==='eagle',g=kind==='gull'
- const feathers=vanes(kind),mantle=coverts(kind)
+ const feathers=primary??vanes(kind),mantle=coverts(kind)
  const tail=tailFan(group,kind,feathers)
  const wings=[1,2].map(id=>{
    const wing=group.children[id] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -106,7 +106,7 @@ export function plumage(group:T.Group,kind:Kind='eagle',studio=false){
          sweep=.14+.58*sin(index*1.93)-.105*index
        }
        const slope=(dy[n+1]-dy[n-1])/(dz[n+1]-dz[n-1])
-       const soft=.018*sin(phase*1.7-f*.83)+.052*stroke*cos(phase-2.29-u)
+       const soft=.013*sin(phase*1.7-f*.83)+.019*outer*sin(time*4.23-u*8+sign*.48)+.052*stroke*cos(phase-2.29-u)
        for(let i=0;i<=rows;i++){
          const t=i/rows,w=(.096-.025*outer+.035*outer*(1-smooth(t,.55,.85)))*pow(sin(PI*t),.35)
          const bend=t*t*(soft-.025*outer+.033*digit*sin(f*2.3)+(studio?.068*stroke*outer*sin(phase-2*t+.27*f):0))

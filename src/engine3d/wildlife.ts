@@ -211,9 +211,9 @@ class Body{
  private tangent=new V()
  private wh=new T.Vector2()
  private profile:Mark[]
- constructor(readonly kind:Kind,uniforms:Uniforms,rows:number,cols:number){
+ constructor(readonly kind:Kind,uniforms:Uniforms,rows:number,cols:number,custom=false){
    this.skin=new Skin(rows,cols)
-   this.mesh=new T.Mesh(this.skin.geo,shaded(kind,uniforms))
+   this.mesh=new T.Mesh(this.skin.geo,custom?new T.MeshStandardMaterial():shaded(kind,uniforms))
    this.mesh.frustumCulled=false
    this.path=Array.from({length:rows+1},()=>new V())
    this.profile=kind==='snake'?serpent:kind==='whale'?humpback:flyer
@@ -288,11 +288,11 @@ export class Marine{
  private tangent=new V()
  private raw=new V()
  private guide=new V()
- constructor(private snake:boolean,private uniforms:Uniforms,private offshore=0){
-   this.body=new Body(snake?'snake':'whale',uniforms,snake?156:94,24)
+ constructor(private snake:boolean,private uniforms:Uniforms,private offshore=0,custom=false){
+   this.body=new Body(snake?'snake':'whale',uniforms,snake?156:94,24,custom)
    this.group.add(this.body.mesh)
    if(!snake){
-     const mat=shaded('fin',uniforms)
+     const mat=custom?new T.MeshStandardMaterial():shaded('fin',uniforms)
      for(let i=0;i<4;i++){
        const fin=new Skin(22,12)
        const mesh=new T.Mesh(fin.geo,mat)
@@ -421,23 +421,23 @@ export class Flyer{
  private wings:Skin[]=[]
  private lastDive=-1
  private lastFlap=-1
- constructor(private kind:Kind,uniforms:Uniforms){
+ constructor(private kind:Kind,uniforms:Uniforms,custom=false){
    const ptera=kind==='pterosaur'
-   this.body=new Body(kind,uniforms,48,12)
+   this.body=new Body(kind,uniforms,48,12,custom)
    const {path}=this.body
    for(let j=0;j<path.length;j++){
      const t=j/(path.length-1),h=ptera?.21:.08
      path[j].set(-.99+t*(ptera?1.8:1.31),h*(1-smoothstep(.18,.52,t))+.052*sin(6*t),0)
    }
    this.body.bend(false);this.group.add(this.body.mesh)
-   const mat=shaded(kind,uniforms,true)
+   const mat=custom?new T.MeshStandardMaterial():shaded(kind,uniforms,true)
    for(let j=0;j<2;j++){
      const f=new Skin(58,9,false)
      const wing=new T.Mesh(f.geo,mat);wing.frustumCulled=false
      this.group.add(wing);this.wings.push(f)
    }
  }
- update(i:number,t:number,spray:Spray,lo:number,hi:number,deck=false,quiet=false){
+ update(i:number,t:number,spray:Spray,lo:number,hi:number,deck=false,quiet=false,articulated=false){
    const ptera=this.kind==='pterosaur',eagle=this.kind==='eagle',gull=this.kind==='gull'
    const duration=ptera?37:eagle?48:28
    const q=t%duration/duration,phase=TAU*q
@@ -465,7 +465,10 @@ export class Flyer{
    const depth=6+z
    // Keep the approach, bill strike and detached droplets in the same frame.
    // The open deck has a lower horizon than the former photographic rail.
-   const x=projectX(px,z)*(deck?.25:1)
+   // Pass right through the frame before wrapping the flight path. On
+   // the deck the old quarter-width pass teleported between visible edges.
+   const cross=deck&&!eagle&&!ptera
+   const x=projectX(px,z)*(deck?(cross?.81:.37):1)
    const flightY=drafts[i]+(horizons[i]-py)*depth/500
    const y=deck?2.5+depth*(124-py)/870:flightY
    const surface=plunge>0?ocean.height(x,z)+.08:0
@@ -478,13 +481,16 @@ export class Flyer{
    const scale=ptera?1.39:eagle?1.12:gull?.61:.46
    g.scale.setScalar(scale*(1-.34*perch))
    const course=ptera||eagle?Math.atan2(.64*cos(phase),-sin(phase)):dir>0?0:PI
-   g.rotation.set(.54*bank*(1-perch),(PI-course-.48)*(1-perch)+perch*(.6+.32*sin(t*1.8)),.17*cos(phase*2)*(1-perch)+(plunge>0?(q<.565?.79:-.64)*plunge:0),'YXZ')
+   g.rotation.set(.54*bank*(1-perch),(PI-course-.48)*(1-perch)+perch*(.6+.32*sin(t*1.8)),.17*cos(phase*2)*(1-perch)+(plunge>0?(.79-1.43*smoothstep(.534,.607,q))*plunge:0),'YXZ')
    const beat=.5+.5*sin(phase*4.0+1.3)
    const effort=(1-fold)*max(pressure,smoothstep(eagle?.77:.58,1,beat),perch*(1-perch)*3.9)
    const flight=t*(ptera?4.7:eagle?5.8:10.7)
    if(!quiet&&effort>.89&&t-this.lastFlap>5.6){
      audio.environmentCue('wing',x,z,ptera?.87:.58);this.lastFlap=t
    }
+   // The articulated rig owns its vertices. Avoid a second, unused
+   // CPU skinning pass and normal rebuild for both wings.
+   if(articulated)return
    for(let j=0;j<2;j++){
      const f=this.wings[j],s=j?1:-1
      for(let k=0;k<=f.rows;k++){

@@ -6,11 +6,13 @@ const smooth=T.MathUtils.smoothstep
 
 // A common UV layout for both sides of the head and the throat. The pale
 // ventral grooves converge at the jaw, with finer creases towards the flanks.
-export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluke',studio=false){
+export function* hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluke',studio=false){
  const main=part==='back',tail=part==='fluke'
  const w=main?(studio?1280:768):320,h=main?(studio?512:320):128
  const s=new SurfaceDetail(w,h)
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ for(let y=0;y<h;y++){
+   if(y%3===0)yield
+   for(let x=0;x<w;x++){
    const u=x/w,v=y/h,a=abs(v-.5)
    const pore=grain(x,y),mottle=fleck(27*u,17*a),dots=fleck(89*u,87*a)
    const salt=.65*mottle+.35*dots-.48
@@ -62,7 +64,7 @@ export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluk
      r+=183*white;g+=179*white;b+=161*white
      relief+=.031*sin(119*u+edge*3.6)
    }
-   if(studio){
+   if(studio||main){
      const patch=fleck(u*17.6,(v+.004*sin(47*u))*18)
      const etched=.42*fleck(90*u,270*v)+.58*fleck(126*u,99*v)
      const fade=smooth(a,.012,.077)*(1-smooth(a,.449,.499))
@@ -73,7 +75,10 @@ export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluk
      const cuts=clean*bell((v-.314-.049*sin(19*u))/.064)
      const scar=cuts*Math.pow(max(0,cos(u*436+v*173+1.3*sin(v*48))),26)
      const wrinkles=sin(793*v+6*sin(28*u)+2*patch)
-     const tint=(patch-.5)*.29*fade+1
+     const blooms=smooth(mottle+.18*etched,.71,.96)*clean
+     const tint=(patch-.5)*.31*fade+1+.19*blooms
+     polish+=.07*blooms+.035*(dots-.5)*fade
+     relief+=.018*blooms
      r=r*tint+24*shed+36*scar
      g=g*tint+26*shed+32*scar
      b=b*tint+26*shed+33*scar
@@ -81,6 +86,7 @@ export function hide(material:T.MeshStandardMaterial,part:'back'|'flipper'|'fluk
      relief+=.054*wrinkles*clean+.038*(etched-.5)+.061*shed-.081*scar
    }
    s.write((y*w+x)*4,r,g,b,relief,polish)
+ }
  }
  material.map?.dispose();material.normalMap?.dispose()
  Object.assign(material,s.finish(.82))

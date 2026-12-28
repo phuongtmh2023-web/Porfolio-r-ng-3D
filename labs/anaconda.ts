@@ -59,7 +59,11 @@ function* skin(studio=false){
        const amber=(.12+.11*facet+.086*wash)*plate*(1-belly)
        r*=.91+amber;g*=.95+.54*amber;b*=.85+.29*amber
        sheen*=.93+.061*stria-.18*edge+.094*keel+.058*wash
-       polish+=.049*wash+.096*edge+.072*belly-.081*keel
+       const abrasion=hash(Math.floor(rx*8)+37*Math.floor(dy*4)+n*13)
+       const wear=.11*(abrasion-.5)*plate*neck
+       sheen*=1+wear
+       polish+=.066*wash+.096*edge+.072*belly-.081*keel+.025*stria-wear
+       bump+=.024*wear
        bump*=.92+.58*facet
      }
      if(u<.066){
@@ -129,7 +133,7 @@ const sections=[
 ]
 // Keep paint jobs short enough to interleave with chest and reader input.
 export async function prepareAnaconda(distant=false){
- const job=skin(!distant)
+ const job=skin(true)
  for(;;){
    const begin=performance.now()
    do{

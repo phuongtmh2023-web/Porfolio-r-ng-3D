@@ -44,3 +44,5 @@ V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and
 - Xưởng V26.6 • Chi tiết da, vảy, lông và chuyển động cho 6 sinh vật. Không đổi phiên bản giao diện portfolio. Chạy node labs/export.mjs dist/labs creature để dựng riêng xưởng. Kiểm tra bằng tests/lab-qa.cjs, tests/encounters.cjs và QA_POSES=1 node tests/portraits.cjs snake whale eagle pterosaur gull tropic. GLB ba giây có 25, 37 hoặc 49 tư thế nội suy tùy loài.
 
 - Xưởng V26.7 bổ sung lông phủ theo biến dạng cánh, mí mắt, chi tiết bề mặt da và trục bơi giữ chiều dài. Dùng quy trình dựng và kiểm tra riêng xưởng như V26.6. GLB xuất dùng morph target, không có bộ xương để đổi hoạt cảnh. Chưa ghép vào nền.
+
+- V26.8 đưa 6 sinh vật vào 5 cảnh của portfolio. Màu sương theo lãnh địa, độ ướt theo mặt sóng, lông phủ gọn hơn ở xa. Bản Hải trình có hai lựa chọn theo dõi tại Đảo Ngọc. Dựng bằng npm run build, npm run offline và node labs/export.mjs dist/labs.

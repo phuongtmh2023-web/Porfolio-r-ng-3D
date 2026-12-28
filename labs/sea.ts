@@ -91,18 +91,25 @@ async function run(){
  document.querySelector('#hit')!.addEventListener('click',()=>{
    ocean.hit(.78,2,.48);spray.emit(.78,2,3.3,62)
  })
- let outside=false,watching=false,down=false
+ let outside=false,watching=false,down=false,canopy=false
  const watch=document.querySelector<HTMLButtonElement>('#watch')!
- function observe(){
-   outside=false;watching=!watching
+ const forest=document.querySelector<HTMLButtonElement>('#canopy')!
+ forest.hidden=world!==1
+ function observe(flying=false){
+   outside=false
+   watching=!watching||canopy!==flying
+   canopy=watching&&flying
    side.textContent='Sát mạn'
-   watch.textContent=watching?'Về boong':'Ngắm sinh vật'
-   if(watching)active.seek()
+   watch.textContent=watching&&!canopy?'Về boong':world===1?'Anaconda':'Ngắm sinh vật'
+   forest.textContent=canopy?'Về boong':'Chim rừng'
+   if(watching)active.seek(canopy)
  }
- watch.onclick=observe
+ if(world===1)watch.textContent='Anaconda'
+ watch.onclick=()=>observe(false)
+ forest.onclick=()=>observe(true)
  const side=document.querySelector<HTMLButtonElement>('#side')!
  side.onclick=()=>{
-   watching=false;watch.textContent='Ngắm sinh vật'
+   watching=false;canopy=false;forest.textContent='Chim rừng';watch.textContent=world===1?'Anaconda':'Ngắm sinh vật'
    outside=!outside
    side.textContent=outside?'Về boong':'Sát mạn'
  }
@@ -130,7 +137,7 @@ async function run(){
    if(!paused)clock+=Math.min(100,ms-last)
    amount+=(+!fixed-amount)*(1-Math.exp(-Math.min(100,ms-last)/300));last=ms
    const b=ocean.advance(world,clock).hull
-   active.update()
+   active.update(false,false,canopy)
    root.position.y=amount*b.rise/6.6
    root.rotation.set(amount*b.pitch/19,0,-amount*b.bank/23)
    camera.position.set(0,(down?2.25:2.15)+root.position.y*.61,6)
@@ -148,8 +155,8 @@ async function run(){
    }
    if(watching){
      const f=active.focus
-     const marine=world===1||world===4
-     const distance=(world===1?3.85:world===4?9.6:world===3?12:7)*Math.max(1,.86/camera.aspect)
+     const marine=!canopy&&(world===1||world===4)
+     const distance=(canopy?3.65:world===1?3.85:world===4?9.6:world===3?12:7)*Math.max(1,.86/camera.aspect)
      if(marine){
        camera.position.set(f.x-.22*distance,1.06+distance*.067,f.z+distance)
        look.set(f.x,.13,f.z)

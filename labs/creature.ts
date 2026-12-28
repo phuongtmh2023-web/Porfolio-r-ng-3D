@@ -1,7 +1,7 @@
 import {swimCycle} from './swim-cycle'
 import {airCycle} from './flight-motion'
 import {eyelids} from './eye-detail'
-import {mantle} from './coverts'
+import {mantle,featherMaps} from './coverts'
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import {plumage} from './plumage'
 import {flightRig,humpbackRig} from './anatomy'
@@ -10,7 +10,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {exportPerformance} from './performance'
 import {ocean} from '../src/engine/ocean'
-import {prepared,encounter,Flyer,Marine,type Kind} from '../src/engine3d/wildlife'
+import {encounter,Flyer,Marine,type Kind} from '../src/engine3d/wildlife'
 import {prepareAnaconda} from './anaconda'
 
 const select=document.querySelector('select')!
@@ -85,10 +85,9 @@ head.hidden=false
 head.onclick=()=>{close=!close;head.textContent=close?'Toàn thân':'Cận đầu';frame()}
 const noop={emit(){}}
 async function startRig(){
- if(!prepared(kind)||kind==='whale'&&!prepared('fin')){setTimeout(startRig,18);return}
  const cycle=swimCycle()
- const swimmer=marine?new Marine(kind==='snake',{}):null
- const bird=marine?null:new Flyer(kind,{})
+ const swimmer=marine?new Marine(kind==='snake',{},0,true):null
+ const bird=marine?null:new Flyer(kind,{},true)
  const snake=kind==='snake'?await prepareAnaconda():null
  const asset=snake?snake.mesh:(swimmer||bird)!.group
  // Inspect uncut geometry without a screen mask, water tint or forced rim light.
@@ -99,9 +98,10 @@ async function startRig(){
      old.dispose()
    }
  })
- const articulate=kind==="eagle"||kind==="gull"||kind==="tropic"?plumage(asset as T.Group,kind,true):kind==="pterosaur"?flightRig(asset as T.Group,true):kind==="whale"?humpbackRig(asset as T.Group,cycle):null
+ const maps=kind==="eagle"||kind==="gull"||kind==="tropic"?await featherMaps(kind):null
+ const articulate=kind==="eagle"||kind==="gull"||kind==="tropic"?await plumage(asset as T.Group,kind,true,maps!.primary):kind==="pterosaur"?await flightRig(asset as T.Group,true):kind==="whale"?await humpbackRig(asset as T.Group,cycle):null
  const eyes=kind==='whale'||kind==='snake'?null:eyelids(asset as T.Group,kind)
- const cover=kind==='eagle'||kind==='gull'||kind==='tropic'?mantle(asset as T.Group,kind):null
+ const cover=kind==='eagle'||kind==='gull'||kind==='tropic'?mantle(asset as T.Group,kind,maps!):null
  // GLTFExporter bakes tangent handedness with drawImage. Give it a
  // drawable source once, retaining the unflipped data texture UVs.
  asset.traverse(o=>{
@@ -160,7 +160,7 @@ async function startRig(){
      asset.position.copy(center).negate()
      status.value=state+' · '+t.toFixed(1)+' s'
    }else{
-     bird!.update(world,t,noop,-1e4,1e4)
+     bird!.update(world,t,noop,-1e4,1e4,false,true,true)
      // The laboratory has a free-flight camera. The old perch distance
      // compensation would make the eagle shrink after the first glide.
      if(kind==='eagle')asset.scale.setScalar(1.12)
