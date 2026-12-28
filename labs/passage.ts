@@ -71,7 +71,7 @@ export async function passage(world:number,scene:T.Scene,uniforms:Uniforms,spray
    if(!event.visible){mist?.(event.t);last=-1;return}
    const points=swimmer.pose(event.t,event.travel)
    mist?.(event.t,points[16])
-   if(serpent)serpent.pose(points,water,offshore)
+   if(serpent)serpent.pose(points,water,offshore,event.t)
    else{swimmer.bendDry();fins!()}
    const head=points[0]
    focus.copy(points[snake?7:22])

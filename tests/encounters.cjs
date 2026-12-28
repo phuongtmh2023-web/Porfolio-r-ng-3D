@@ -23,7 +23,7 @@ const esbuild=require('esbuild')
    })
    return {meshes,moving,vertices,duration:clip.duration}
  }`},bundle:true,write:false})).outputFiles[0].text
- for(const [kind,n] of [['pterosaur',2],['whale',5],['eagle',5],['gull',5],['tropic',5]]){
+ for(const [kind,n] of [['pterosaur',4],['whale',5],['eagle',7],['gull',6],['tropic',6]]){
    if(process.argv.length>2&&!process.argv.slice(2).includes(kind))continue
    const p=await b.newPage({viewport:{width:850,height:480},offline:true,reducedMotion:'reduce'})
    p.setDefaultTimeout(150000)

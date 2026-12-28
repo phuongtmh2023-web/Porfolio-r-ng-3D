@@ -38,3 +38,5 @@ V26.4 • Refined six procedural rigs. Chromium GLB round-trip verified wing and
 - Bộ kiểm tra background đợi khung hình đã có model, kiểm tra 3 khổ màn hình × 5 nền. Thử nghiệm Chromium SwiftShader không xác nhận 60 FPS trên điện thoại.
 - V26.4 • Tái dùng kết quả dựng boong khi góc máy trên tàu cố định. Chỉ dựng lại khi thay đổi ánh sáng lãnh địa, kích thước hoặc khôi phục WebGL. Xưởng cận cảnh giữ nguyên độ phân giải model. Nền xa của bản dọc dùng lưới nước hẹp hơn.
 - Đo riêng nền Emerald bằng tests/tide-sample.cjs, Chromium 158 SwiftShader 390×844 DPR 1 mobile, bỏ 38 lần vẽ đầu, lấy 24 khoảng thời gian. V26.3 b7b9d68 đạt 9,14 FPS ở 300×648. Bản tích hợp b27f349 và bản tối ưu cùng dùng 246×531 thích ứng, từ 1,67 lên 5,57 FPS, P95 từ 1048 xuống 352 ms. Chưa đạt mục tiêu. Không suy rộng kết quả máy ảo sang điện thoại.
+
+- Xưởng sinh vật V26.5 • Chỉ thay rig, bề mặt và góc xem sinh vật. Giữ số phiên bản ứng dụng tại V26.4. Đã nạp lại 6 GLB chuyển động trong Chromium. Chạy node tests/portraits.cjs eagle gull tropic snake whale pterosaur sau khi xuất xưởng để kiểm tra góc toàn thân và cận đầu.

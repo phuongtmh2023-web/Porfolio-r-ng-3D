@@ -21,6 +21,8 @@ const r=new T.WebGLRenderer({antialias:true})
 r.setClearColor(0x273239)
 document.body.append(r.domElement)
 const orbit=new OrbitControls(camera,r.domElement)
+let dirty=true
+orbit.addEventListener('change',()=>{dirty=true})
 orbit.enableDamping=true
 orbit.autoRotate=true;orbit.autoRotateSpeed=1.36
 const lamp=new T.DirectionalLight(0xfff6ed,2.76)
@@ -31,7 +33,7 @@ scene.add(lamp,bounce,new T.HemisphereLight(0xf4f5ff,0xc9c4b5,1.48))
 const light=document.querySelector<HTMLButtonElement>('#light')!
 let local=false
 light.onclick=()=>{
- local=!local
+ dirty=true;local=!local
  lamp.color.setHex(local?[0xffbd7a,0xffedaa,0xffcc76,0xff8145,0x9ebaff][world]:0xfff6ed)
  r.setClearColor(local?[0x473328,0x152c28,0x392e21,0x351a1a,0x101b31][world]:0x273239)
  light.textContent=local?'Trung tính':'Ánh sáng cảnh'
@@ -49,18 +51,26 @@ motion.onclick=()=>{paused=!paused;label()};label()
 time.oninput=()=>{t=start+(stop-start)*time.valueAsNumber/100}
 function frame(){
  const scale=Math.max(1,1/camera.aspect)
- const span=marine?1:kind==='pterosaur'?.82:.63
- if(close)camera.position.set(-.78,.34,.86).multiplyScalar(scale)
- else camera.position.set(-2,7.2,11.4).multiplyScalar(scale*span)
+ const span=kind==='pterosaur'?6.69:kind==='eagle'?4.92:kind==='gull'?2.59:1.99
+ if(close){
+   const distance=kind==='whale'?5.26:kind==='pterosaur'?2.75:kind==='snake'?1.16:kind==='eagle'?1.12:1.28
+   camera.position.set(-.55,.23,1).normalize().multiplyScalar(distance*scale)
+ }
+ else if(marine)camera.position.set(-2,7.2,11.4).multiplyScalar(scale*(kind==='snake'?.86:1))
+ else{
+   const halfFov=Math.tan(camera.fov*Math.PI/360)
+   const distance=span/(1.53*halfFov*Math.min(1.62,camera.aspect))
+   camera.position.set(-1,.32,.34).normalize().multiplyScalar(distance)
+ }
  orbit.target.set(0,0,0);orbit.update()
 }
 function resize(){
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+ dirty=true;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight,false);frame()
 }
 resize();window.addEventListener('resize',resize)
 const head=document.querySelector<HTMLButtonElement>('#head')!
-head.hidden=kind!=='snake'
+head.hidden=false
 head.onclick=()=>{close=!close;head.textContent=close?'Toàn thân':'Cận đầu';frame()}
 const noop={emit(){}}
 async function startRig(){
@@ -97,7 +107,10 @@ async function startRig(){
  save.onclick=async()=>{
    paused=true;label();save.disabled=true
    try{
-     const glb=await exportPerformance(asset,kind,t,stop,pose)
+     const view=close
+     const glb=await exportPerformance(asset,kind,t,stop,time=>{
+       close=false;pose(time)
+     }).finally(()=>{close=view;pose(t)})
      const link=document.createElement('a')
      link.download=kind+'-pass.glb'
      link.href=URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'}))
@@ -106,18 +119,18 @@ async function startRig(){
      save.disabled=false
    }
  }
- let prev=0
+ let prev=0,painted=-1,view=false
  const center=new T.Vector3()
  function pose(t:number){
    ocean.advance(world,1000*t)
    if(swimmer){
      const {state,travel}=encounter(world,t)
      const points=swimmer.pose(t,travel)
-     if(snake)snake.pose(points)
+     if(snake)snake.pose(points,undefined,0,t)
      else swimmer.bendDry()
      center.set(0,0,0)
      if(close){
-       center.copy(points[4])
+       center.copy(points[snake?4:14])
        asset.rotation.y=Math.atan2(points[7].z-points[0].z,points[7].x-points[0].x)
        center.applyQuaternion(asset.quaternion)
      }else{
@@ -130,6 +143,10 @@ async function startRig(){
    }else{
      bird!.update(world,t,noop,-1e4,1e4)
      asset.position.set(0,0,0);asset.rotation.y=0
+     if(close){
+       asset.rotation.set(0,0,0)
+       asset.position.set(kind==='pterosaur'?.806:.59,kind==='pterosaur'?-.308:-.112,0)
+     }
      status.value=kind+' · '+t.toFixed(1)+' s'
    }
    articulate?.(t)
@@ -140,9 +157,11 @@ async function startRig(){
      t+=dt;if(t>=stop)t=start
      time.valueAsNumber=100*(t-start)/(stop-start)
    }
-   pose(t)
-   orbit.update(dt)
-   r.render(scene,camera)
+   if(t!==painted||view!==close){
+     pose(t);painted=t;view=close;dirty=true
+   }
+   const changed=orbit.update(dt)
+   if(changed||dirty||!paused){r.render(scene,camera);dirty=false}
    if(!document.body.dataset.ready)document.body.dataset.ready=kind
    requestAnimationFrame(draw)
  }

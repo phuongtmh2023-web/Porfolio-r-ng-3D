@@ -38,29 +38,3 @@ export function tailFan(group:T.Group,kind:Bird,coat:T.Material){
    fan.commit()
  }
 }
-
-// Head markings, rump, mantle and light feather tips in body UV space.
-export function birdCoat(kind:Bird){
- const w=512,h=192,rgba=new Uint8Array(w*h*4)
- const eagle=kind==='eagle',gull=kind==='gull'
- for(let x=0;x<w;x++)for(let y=0;y<h;y++){
-   const u=x/w,v=Math.abs(y/h-.5)
-   const vane=9*Math.sin(490*u+Math.cos(v*152)*3)+7*Math.cos(x*113+y*57)
-   const breast=T.MathUtils.smoothstep(v,.19,.36)
-   const crown=26*Math.exp(-((u-.322)**2)*100)
-   let r=eagle?78+crown+36*breast:gull?186+45*breast:34+168*breast
-   let g=eagle?49+crown*.82+27*breast:gull?192+40*breast:113+48*breast
-   let b=eagle?29+15*breast:gull?201+31*breast:110-57*breast
-   if(u<.186){r=191;g=129;b=40;if(Math.abs(v-.25)<.015||u<.032){r=46;g=36;b=26}}
-   const eye=((u-.224)/.016)**2+((v-.198)/.046)**2
-   if(eye<1.8){r=23;g=16;b=10}
-   if(eye<1){r=198;g=128;b=31}
-   if(eye<.42){r=8;g=6;b=4}
-   const k=4*(x+y*w)
-   rgba.set([r+vane,g+vane,b+vane*.56,255],k)
- }
- const map=new T.DataTexture(rgba,w,h)
- map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
- map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
- return map
-}

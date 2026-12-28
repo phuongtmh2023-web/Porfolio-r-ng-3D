@@ -22,7 +22,7 @@ function rnd(x:number){const v=sin(x*218.513+2)*10531.43;return v-Math.floor(v)}
 // Coats are continuous in the circumferential direction, including at the UV seam.
 function* paint(kind:Kind){
  const long=kind==='snake',whale=kind==='whale'||kind==='fin'
- const w=long?1024:whale?512:128,h=long||whale?256:64
+ const w=long?1024:kind==='whale'?768:whale?512:128,h=kind==='whale'?320:long||whale?256:64
  const color=new Uint8Array(w*h*4),normal=new Uint8Array(w*h*4)
  const freckle=Array.from({length:29},(_,j)=>[.06+(j+rnd(j)*.58)*.031,.41+.18*rnd(j+41),.009+.009*rnd(j*5),.076+.048*rnd(j+3)])
  for(let j=0;j<h;j++){
@@ -55,15 +55,32 @@ function* paint(kind:Kind){
      ny=.29*sin(grid*TAU)
      rough=.42+.15*noise
    }else if(whale){
-     const mottling=.74+.1*noise+.08*sin(129*u+sin(80*v)*2.3)+.11*cos(45*u+sin(v*62))
-     const belly=smoothstep(.02,.74,-up+.035*sin(39*u))
-     const pleats=belly*(.5+.5*sin(93*v*TAU+cos(u*11)))*(1-smoothstep(.18,.47,u))
-     const light=belly*(1-.42*pleats)
-     const lichen=noise>.942&&u<.21&&sin(u*80+v*42)>.42?48:0
-     r=33*mottling+129*light+lichen;g=54*mottling+123*light+lichen;b=73*mottling+112*light+lichen
-     if(kind==='whale'&&u<.206&&abs(abs(v-.5)-.255-.023*sin(u*14))<.007){r=7;g=18;b=21}
-     if(kind==='whale'&&((u-.19)/.009)**2+((abs(v-.5)-.234)/.015)**2<1){r=9;g=12;b=11}
-     nx=(noise-.5)*.14;ny=pleats*.42+(rnd(i*7+j)-.5)*.14
+     const lateral=abs(v-.5),crease=lateral-.255-.023*sin(u*14)
+     const mottling=.85+.09*noise+.057*sin(97*u+sin(89*v)*2.3)+.072*cos(33*u+sin(v*62))
+     const belly=smoothstep(.265,.374,lateral+.009*sin(39*u))
+     const fold=TAU*(lateral*71+.51*sin(u*12)+.12*sin(12*v))
+     const throat=belly*(1-smoothstep(.27,.47,u))
+     const light=belly*(1-.33*throat*max(0,cos(fold))**4)
+     const barnacle=sin(u*84+v*42)+.38*sin(u*237-v*108)
+     const lichen=noise>.734&&u<.201&&barnacle>1.04?81:0
+     const scar=exp(-(((u-.43-.32*(v-.23))/.002)**2))*exp(-(((v-.23)/.083)**2))
+     r=31*mottling+159*light+lichen+39*scar;g=49*mottling+151*light+lichen+37*scar;b=63*mottling+145*light+lichen+33*scar
+     nx=(noise-.5)*.105;ny=sin(fold)*throat*.53+(rnd(i*7+j)-.5)*.12
+     if(kind==='whale'){
+       const lip=(1-smoothstep(.177,.211,u))*exp(-((crease/.007)**2))
+       const eye=((u-.19)/.009)**2+((lateral-.234)/.016)**2
+       const vent=((u-.171)/.013)**2+((lateral-.021)/.014)**2
+       const trim=1-.83*lip-.74*exp(-vent)
+       r*=trim;g*=trim;b*=trim
+       if(eye<1.15){r=9+31*eye;g=11+22*eye;b=12+16*eye}
+       if(eye<.42){r=3;g=5;b=6}
+       if(abs(u-.187)<.0015&&abs(lateral-.229)<.003){r=121;g=141;b=149}
+     }else{
+       // A ragged pale leading edge and uneven pigmentation on the underside.
+       const pale=smoothstep(-.22,.33,-sin(TAU*v)+.38*cos(TAU*v*2)+.14*sin(53*u)+.24*noise)
+       r=29*mottling+164*pale;g=46*mottling+162*pale;b=61*mottling+149*pale
+       ny=(noise-.5)*.16
+     }
      rough=.29+.12*noise
    }else{
      const plumage=.67+.19*noise+.11*sin(u*115+v*8)

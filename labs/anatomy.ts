@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {flightBody} from './flight-body'
 import {Skin} from '../src/engine3d/wildlife'
 const {sin,cos,exp,PI,abs,pow}=Math
 const bell=(u:number)=>exp(-u*u)
@@ -11,10 +12,10 @@ function membrane(){
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const u=i/w,v=j/h,k=4*(i+w*j)
    const d=abs(1-2*v)
-   const arc=(u-.43)*(.66+.34*d)+.004*sin(27*u+7*d)
+   const arc=(u-.43)*(.83+.17*d)+.011*sin(27*u+7*d)+.031*d*d
    const fibres=pow(.5+.5*cos(arc*537),5)+.82*pow(.5+.5*cos(arc*98+.15*sin(d*35)),12)
    const grain=sin(87*i+29*j)*sin(11*i+97*j)
-   const density=.55+.49*bell((d-.61)/.44)-.13*fibres+.06*grain-.08*cos(arc*101)
+   const density=.55+.49*bell((d-.61)/.44)-.13*fibres+.06*grain-.033*cos(arc*101)-.17*bell((d-.94)/.085)
    bytes.set([104*density+24*d,56*density+15*d,51*density+9*d,255],k)
  }
  const map=new T.DataTexture(bytes,w,h)
@@ -24,27 +25,7 @@ function membrane(){
 }
 
 export function flightRig(group:T.Group){
- const head=mesh(group,0),source=head.geometry.attributes.position
- const body=new Skin(96,32)
- // Carry the original axial curve through the beak and the back of the
- // skull. Extend the sagittal ridge backwards, keeping its base broad.
- for(let i=0;i<=96;i++){
-   const u=i/96,k=Math.floor(i/2)*13,offset=i%2*13
-   const mid=(n:number)=>(source.getY(n)+source.getY(n+6))*.5
-   const x=-1.35+2.16*u+.36*Math.min(1,u/.23)*(1-u)
-   const y=(mid(k)+mid(k+offset))*.5
-   const jaw=.005+.036*Math.min(1,u/.21)
-   const skull=bell((u-.243)/.044)
-   const trunk=bell((u-.592)/.177)
-   const width=jaw+.051*skull+.113*trunk-.04*Math.pow(u,5)
-   const height=jaw+.06*skull+.102*trunk-.04*Math.pow(u,5)
-   for(let j=0;j<=32;j++){
-     const a=2*PI*j/32,top=Math.max(0,-cos(a))
-     const crest=bell((u-.288)/.041)*pow(top,5)
-     body.xyz.setXYZ(i*33+j,x+.394*crest,y-height*cos(a)+.174*crest,sin(a)*width)
-   }
- }
- body.commit();head.geometry=body.geo
+ const watch=flightBody(group,'pterosaur')
  const mat=membrane()
  const wings=[1,2].map(i=>{
    const wing=mesh(group,i)
@@ -53,7 +34,8 @@ export function flightRig(group:T.Group){
    wing.geometry=surface.geo;wing.material=mat
    return {surface,guide}
  })
- return ()=>{
+ return (t=0)=>{
+   watch(t)
    for(const {surface,guide} of wings){
      for(let i=0;i<=58;i++){
        const u=i/58
@@ -64,8 +46,11 @@ export function flightRig(group:T.Group){
          const x=guide.getX(k)*(1-f)+guide.getX(k+1)*f
          const y=guide.getY(k)*(1-f)+guide.getY(k+1)*f
          const z=guide.getZ(k)*(1-f)+guide.getZ(k+1)*f
-         const h=arm*bell(v/.125)*sin(a)*3+.007*sin(a)*(1-u)
-         surface.xyz.setXYZ(i*33+j,x-arm*.42*bell(v/.08),y+h,z)
+         const finger=bell((v-.059)/.052)
+         const tendon=bell((v-.192)/.045)*bell((u-.26)/.23)
+         const h=(arm*bell(v/.155)*2.35+.006+.028*finger+.022*tendon)*sin(a)*(1-u**3)
+         const sag=sin(PI*v)*sin(PI*u)*(.042+.018*sin(5.1*t-5*u))
+         surface.xyz.setXYZ(i*33+j,x-arm*.42*bell(v/.08),y+h-sag,z)
        }
      }
      surface.commit()
@@ -86,10 +71,12 @@ export function humpbackRig(group:T.Group){
    const throat=T.MathUtils.smoothstep(v,.26,.34)*(1-T.MathUtils.smoothstep(u,.21,.46))
    const pleats=Math.cos(2*PI*(v*19+.16*Math.sin(u*8)))
    const pleat=.021*pleats*throat
-   const jaw=-.036*head*bell((v-.255-.023*sin(u*14))/.014)
+   const seam=v-.255-.023*sin(u*14)
+   const jaw=head*(-.052*bell(seam/.013)+.021*bell((seam-.021)/.015))
+   const orbit=bell((u-.191)/.019)*bell((v-.232)/.034)
    const blow=bell((u-.171)/.014)*bell((v-.021)/.019)
    const bumps=.038*head*pow(Math.max(0,cos(u*208+6*v)),5)*pow(Math.max(0,cos(45*v)),6)
-   relief[i*49+j]=(pleat+jaw-.053*blow+bumps)*T.MathUtils.smoothstep(u,0,.03)
+   relief[i*49+j]=(pleat+jaw-.053*blow+bumps-.031*orbit)*T.MathUtils.smoothstep(u,0,.03)
  }
  function contour(){
    for(let i=0;i<=188;i++)for(let j=0;j<=48;j++){
@@ -126,7 +113,7 @@ export function humpbackRig(group:T.Group){
            -.125*pow(Math.max(0,-c),6)*pow(.5+.5*sin(61*u),3)
          const sweep=tail?.28*u**3:.16*u*u
          surface.xyz.setXYZ(i*25+j,x+chord*(c+edge)+sweep,
-            y+chord*(thick*sin(a)+.06*(1-c*c)),z+sign*(tail?0:.31*u))
+            y+chord*(thick*sin(a)+.06*(1-c*c))+.048*u*u*sin(PI*u)*c,z+sign*(tail?.12*u:.48*u-.16*(1-u)**3))
        }
      }
      surface.commit()

@@ -29,7 +29,7 @@ function* skin(){
      const rx=phase-Math.floor(phase)-.5
      const rim=smooth((rx+.95*dy*dy-.26)/.24)
      const patina=sin(u*115+3*sin(26*v))*sin(v*57+sin(217*u))
-     const sheen=.99+.08*patina+.047*noise-.23*rim*(.43+.57*neck)
+     let sheen=.99+.08*patina+.047*noise-.23*rim*(.43+.57*neck)
      const belly=smooth((a-.267+.006*sin(480*u))/.097)
      let r=87+129*belly,g=88+107*belly,b=46+86*belly
      const blotch=dx*dx+((v-.5-.092*(hash(n+6)-.5)+.009*sin(740*u))/(.105+.032*hash(n+4)))**2
@@ -42,6 +42,20 @@ function* skin(){
      }
      let bump=.17+.14*neck,polish=.41+.19*noise+.11*rim+.06*patina
      if(u<.066){
+       // Large cephalic shields taper into offset rows of smaller scales.
+       // The lower jaw has independent transverse labial plates.
+       const fade=1-smooth((u-.036)/.025)
+       const labial=smooth((a-.198)/.047)*(1-smooth((a-.34)/.07))
+       const cell=v*27+.21*cos(151*u)+.11*sin(v*49)
+       const tier=Math.floor(cell),cy=cell-tier-.5
+       const cx=118*u+.5*tier+.13*sin(260*u+5*tier)
+       const shield=max(abs(cx-Math.floor(cx)-.5)+.26*abs(cy),abs(cy))
+       const gap=smooth((shield-.461)/.07)
+       const ridge=cos(2*PI*(u*252+.31*sin(14*v)))
+       const lab=(max(0,ridge)**9)*labial
+       sheen*=1+fade*(.105-.24*gap-.22*lab)
+       polish+=fade*(.15*gap+.12*lab-.11)
+       bump+=fade*(.38*gap+.14*lab)
        const line=abs(a-lip(u))
        const extent=smooth((u-.018)/.009)*smooth((.066-u)/.016)
        const temple=.153+.06*smooth((u-.019)/.021)-.016*smooth((u-.043)/.016)
@@ -60,7 +74,8 @@ function* skin(){
            r=153*stria;g=97*stria;b=38*stria
          }
          if(d<.39){r=7;g=8;b=5}
-         bump=.006;polish=.094
+         if((ex+.26)**2+(ey+.34)**2<.025){r=243;g=222;b=165}
+         bump=.006;polish=.094;sheen=1
        }
        const pit=((u-.0057)/.0014)**2+((a-.092)/.013)**2
        if(pit<1.35){r=12+pit*11;g=12+pit*10;b=9+pit*6}
@@ -129,13 +144,15 @@ export class Anaconda {
      const width=p[1]+(q[1]-p[1])*t,height=p[2]+(q[2]-p[2])*t
      for(let j=0;j<=cols;j++){
        const k=2*(i*(cols+1)+j),v=j/cols,a=abs(v-.5)
-       const socket=gaussian((u-.021)/.0034)*gaussian((a-.15)/.029)
-       const nose=gaussian((u-.0057)/.002)*gaussian((a-.092)/.02)
+       const eye=((u-.021)/.00325)**2+((a-.15)/.029)**2
+       const socket=gaussian(Math.sqrt(eye))-.39*gaussian((eye-1.24)/.68)
+       const pit=((u-.0057)/.0019)**2+((a-.092)/.019)**2
+       const nose=gaussian(Math.sqrt(pit))-.36*gaussian((pit-1.48)/.73)
        const crease=gaussian((a-lip(u))/.01)*(1-smooth((u-.035)/.012))
        const brow=gaussian((u-.022)/.008)*gaussian((a-.128)/.058)
        const dorsal=cos(tau*a),jaw=1-smooth(u/.06)
        this.local[k]=sin(tau*v)*(width+.013*socket-.009*crease)
-       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.017*socket+.014*brow-.012*nose
+       this.local[k+1]=dorsal*height*(1-.24*jaw*abs(dorsal))+.023*socket+.017*brow-.014*nose
      }
    }
  }
@@ -144,7 +161,7 @@ export class Anaconda {
    const k=Math.round(rows*(f<.06?f/.24:.25+(f-.06)*.75/.94))*(cols+1),j=k+cols/2
    return out.set((xyz.getX(k)+xyz.getX(j))*.5,(xyz.getY(k)+xyz.getY(j))*.5,(xyz.getZ(k)+xyz.getZ(j))*.5)
  }
- pose(points:T.Vector3[],water?:(x:number,z:number)=>number,offshore=0){
+ pose(points:T.Vector3[],water?:(x:number,z:number)=>number,offshore=0,time=0){
    // Reconstruct a length-constrained spine. Limit curvature so the inner
    // radius of a bend stays larger than the body radius, even on a U-turn.
    const path=this.curve.points
@@ -177,14 +194,16 @@ export class Anaconda {
    }
    const {rows,cols,xyz}=this.loft
    const {point,tangent,side,up}=this
+   const breath=sin(1.46*time)*.018+.005*sin(3.1*time)
    for(let i=0;i<=rows;i++){
      const u=lengthAt(i/rows)
+     const inhale=1+breath*gaussian((u-.068)/.028)
      this.curve.getPoint(u,point)
      this.curve.getTangent(u,tangent)
      side.set(-tangent.z,0,tangent.x).normalize()
      up.crossVectors(side,tangent)
      for(let j=0;j<=cols;j++){
-       const k=i*(cols+1)+j,x=this.local[2*k],y=this.local[2*k+1]
+       const k=i*(cols+1)+j,x=this.local[2*k],y=this.local[2*k+1]*inhale
        xyz.setXYZ(k,point.x+side.x*x+up.x*y,point.y+up.y*y,point.z+side.z*x+up.z*y)
      }
    }
